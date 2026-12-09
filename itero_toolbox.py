@@ -13,9 +13,7 @@ Usage:
 
 import sys
 import os
-import ctypes
 import json
-import threading
 from pathlib import Path
 
 # A --windowed/onefile build has no console, so PyInstaller leaves
@@ -151,9 +149,6 @@ class ToolboxAPI:
     def open_collage_file(self, collage_type):
         return backend.open_collage_file(collage_type)
 
-    def get_catalog_parts(self, model=""):
-        return backend.get_catalog_parts(model)
-
     # ── User Profile ────────────────────────
     def get_user_profile(self):
         return backend.get_user_profile()
@@ -199,7 +194,7 @@ class ToolboxAPI:
     def mat_logout(self):
         return backend.mat_logout()
 
-    # ── Salesforce (SF) — ticket checker ────
+    # ── Salesforce (SF) ──────────────────────
     def sf_open_home(self):
         return backend.sf_open_home()
 

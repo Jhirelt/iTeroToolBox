@@ -421,14 +421,23 @@ def open_html_file(path):
 
 
 def get_filter_events(event_ids="41,12,105", max_events=15):
-    cmd = (
-        f'powershell -NoProfile -Command '
-        f'"Get-WinEvent -FilterHashtable @{{LogName=\'System\'; '
-        f'Id={event_ids}}} -MaxEvents {max_events} -ErrorAction SilentlyContinue | '
-        f'Select-Object TimeCreated,Id,LevelDisplayName,Message | '
-        f'Format-List"'
+    try:
+        ids = [str(int(x.strip())) for x in str(event_ids).split(',') if x.strip()]
+    except ValueError:
+        return err("Invalid event_ids: must be a comma-separated list of integers")
+    if not ids:
+        return err("No event IDs provided")
+    try:
+        max_n = int(max_events)
+    except (TypeError, ValueError):
+        return err("Invalid max_events: must be an integer")
+    script = (
+        f"Get-WinEvent -FilterHashtable @{{LogName='System'; "
+        f"Id={','.join(ids)}}} -MaxEvents {max_n} -ErrorAction SilentlyContinue | "
+        f"Select-Object TimeCreated,Id,LevelDisplayName,Message | Format-List"
     )
-    out, stderr, rc = _run(cmd, timeout=20)
+    cmd = ["powershell", "-NoProfile", "-Command", script]
+    out, stderr, rc = _run(cmd, shell=False, timeout=20)
     return ok(out) if out else err(stderr or "No matching events found")
 
 
@@ -653,10 +662,10 @@ def open_woa_collage_folder(path):
     """Open File Explorer selecting the given file path."""
     try:
         if os.path.exists(path):
-            subprocess.Popen(f'explorer /select,"{path}"', shell=True)
+            subprocess.Popen(['explorer', f'/select,{path}'], shell=False)
         else:
             folder = str(Path(path).parent)
-            subprocess.Popen(f'explorer "{folder}"', shell=True)
+            subprocess.Popen(['explorer', folder], shell=False)
         return ok(f'Explorer opened: {path}')
     except Exception as e:
         return err(str(e))
@@ -664,7 +673,7 @@ def open_woa_collage_folder(path):
 
 def open_collage_by_b64(collage_type, b64_data):
     """Save a base64 collage image to disk and open in Explorer."""
-    import base64, shutil
+    import base64
     try:
         # Strip data URI prefix if present
         if ',' in b64_data:
@@ -677,11 +686,12 @@ def open_collage_by_b64(collage_type, b64_data):
             'lumina': 'wand_reference_LUMINA.png',
             'woa':    'wand_reference_WOA.png',
         }
-        fname = names.get(collage_type, f'wand_reference_{collage_type}.png')
-        dest = dest_dir / fname
+        if collage_type not in names:
+            return err(f'Unknown collage type: {collage_type}')
+        dest = dest_dir / names[collage_type]
         with open(str(dest), 'wb') as f:
             f.write(img_bytes)
-        subprocess.Popen(f'explorer /select,"{dest}"', shell=True)
+        subprocess.Popen(['explorer', f'/select,{dest}'], shell=False)
         return ok({'path': str(dest), 'msg': f'Explorer opened → {dest}'})
     except Exception as e:
         return err(str(e))
@@ -719,55 +729,6 @@ def open_collage_file(collage_type):
         return ok({'path': str(dest), 'msg': f'Explorer opened -> {dest}'})
     except Exception as e:
         return err(str(e))
-
-
-def get_catalog_parts(model=""):
-    """Return list of parts from the bundled Catalog/ folder as base64-encoded images."""
-    import base64
-    import sys
-    if getattr(sys, 'frozen', False):
-        base = Path(sys._MEIPASS)
-    else:
-        base = Path(__file__).parent
-    catalog_dir = base / "Catalog"
-    if not catalog_dir.exists():
-        return err(f"Catalog folder not found: {catalog_dir}")
-
-    image_exts = {".jpg", ".jpeg", ".png", ".webp"}
-    parts = []
-    for f in sorted(catalog_dir.iterdir()):
-        if f.suffix.lower() not in image_exts:
-            continue
-        stem = f.stem  # e.g. "Element Wand- 108540"
-        # Parse "Part Name- CODE" or "Part Name - CODE" or just use full stem
-        m = re.match(r'^(.+?)\s*[-–]\s*(\d+)\s*$', stem)
-        if m:
-            part_name = m.group(1).strip()
-            part_code = m.group(2).strip()
-        else:
-            part_name = stem
-            part_code = ""
-        try:
-            b64 = base64.b64encode(f.read_bytes()).decode("utf-8")
-            parts.append({
-                "part_name": part_name,
-                "part_code": part_code,
-                "filename": f.name,
-                "path": str(f),
-                "b64": b64,
-                "error": False
-            })
-        except Exception as e:
-            parts.append({
-                "part_name": part_name,
-                "part_code": part_code,
-                "filename": f.name,
-                "path": str(f),
-                "b64": "",
-                "error": True
-            })
-
-    return ok(parts)
 
 
 # ─────────────────────────────────────────────
@@ -1846,7 +1807,7 @@ def mat_logout():
 
 
 # ─────────────────────────────────────────────
-# SALESFORCE (SF) — TICKET CHECKER
+# SALESFORCE (SF)
 # ─────────────────────────────────────────────
 # Unlike MAT, this doesn't store credentials — the technician is already
 # logged into Salesforce via corporate SSO on this machine. We drive a
@@ -1860,6 +1821,7 @@ _SF_CFG_PATH    = os.path.join(os.environ.get("APPDATA", "C:\\Users"), "iTeroToo
 _sf_driver      = None  # kept alive between calls — same window/session reused
 _sf_driver_lock = threading.Lock()  # guards the check-then-launch below so two overlapping calls can't both launch a driver
 _sf_mail_sent   = False  # set by sf_open_ticket's mail check, read back by sf_read_ticket
+_sf_mail_lock   = threading.Lock()  # guards _sf_mail_sent/_sf_mail_debug so an overlapping ticket flow can't tear or swap in the wrong ticket's result mid-read
 
 
 def sf_load_settings():
@@ -2088,7 +2050,8 @@ def _sf_check_mail_sent(driver, ticket_number):
 
     global _sf_mail_debug
     dbg = {"stage": "start"}
-    _sf_mail_debug = dbg
+    with _sf_mail_lock:
+        _sf_mail_debug = dbg
 
     try:
         wait = WebDriverWait(driver, 10)
@@ -2320,7 +2283,9 @@ def sf_open_ticket(ticket_number=""):
         # a single field off it — click into "Send an Email" and check
         # whether a prior email for this ticket actually went out.
         global _sf_mail_sent
-        _sf_mail_sent = _sf_check_mail_sent(driver, ticket_number)
+        mail_sent = _sf_check_mail_sent(driver, ticket_number)
+        with _sf_mail_lock:
+            _sf_mail_sent = mail_sent
 
         return ok({"status_text": "opened"}, msg=f"Ticket {ticket_number} opened.")
 
@@ -2744,11 +2709,12 @@ def sf_read_ticket():
         # entirely when blank instead of displaying a placeholder.
         "order_status":       order_status,
         "sap_so":             sap_so,
-        "mail_sent":          _sf_mail_sent,
     }
 
-    if not _sf_mail_sent:
-        result["mail_debug"] = _sf_mail_debug
+    with _sf_mail_lock:
+        result["mail_sent"] = _sf_mail_sent
+        if not _sf_mail_sent:
+            result["mail_debug"] = _sf_mail_debug
 
     if not mat_id:
         try:
@@ -2801,6 +2767,8 @@ _ESC_REPORT_SOLUTION_TEMPLATES = [
     "Information Shared with IL",
     "Report Done",
     "No Escalations scope",
+    "Case already handled",
+    "Inquiry/Question answered",
 ]
 
 
@@ -2889,11 +2857,9 @@ def _business_hours_between(start, end):
 
 
 def esc_report_sf_lookup(ticket_number, close_after=True):
-    """Escalations Report tab's lupa button — a narrower version of the
-    Ticket Checker flow. Opens the ticket itself (unlike sf_read_ticket,
-    which needs it already open) and pulls only Categorization
-    (Ticket/Issue/Sub-Issue Type, same fields Ticket Checker already
-    shows) and Solution Provided.
+    """Escalations Report tab's lupa button. Opens the ticket itself (unlike
+    sf_read_ticket, which needs it already open) and pulls only
+    Categorization (Ticket/Issue/Sub-Issue Type) and Solution Provided.
 
     close_after=False lets Find All keep reusing the same browser across
     a whole batch instead of quitting and relaunching Edge once per
@@ -2911,7 +2877,7 @@ def esc_report_sf_lookup(ticket_number, close_after=True):
 
     if open_data.get("status") != "ok" or (open_data.get("data") or {}).get("status_text") != "opened":
         # Bubble up login_required / no_case_match / error as-is so the
-        # frontend can show the same messaging Ticket Checker already does.
+        # frontend can show the same messaging sf_open_ticket already uses.
         return json.dumps(open_data)
 
     global _sf_driver
@@ -2949,8 +2915,7 @@ def esc_report_sf_lookup(ticket_number, close_after=True):
     solution = matched or solution_raw
 
     # Model comes from whichever of Asset / Serial_Number__c actually
-    # holds a recognizable scanner S/N — Asset first (same field/pattern
-    # Ticket Checker already trusts for its own S/N check), Serial_Number__c
+    # holds a recognizable scanner S/N — Asset first, Serial_Number__c
     # as the fallback for tickets where Asset wasn't populated. The
     # frontend turns this raw S/N into an actual model name (it already
     # owns the prefix table); neither found here means no scanner at all,
