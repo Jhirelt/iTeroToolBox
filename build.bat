@@ -1,6 +1,6 @@
 @echo off
 echo.
-echo  iTero Support Toolbox - Building V1.2.2
+echo  iTero Support Toolbox - Building V1.3.6
 echo  =======================================
 echo.
 
@@ -35,13 +35,13 @@ REM which one gui= will pick at runtime. This app always passes
 REM gui="edgechromium" (WebView2, the only backend that makes sense on
 REM Windows), so the others are excluded — this alone cuts tens of MB of
 REM dead weight (PyQt5 etc.) out of the exe.
-python -c "import PyInstaller.__main__; PyInstaller.__main__.run(['--onefile','--windowed','--name','iTero_Toolbox_V1_2_2','--icon','Reference\iterologo2.ico','--add-data','itero_toolbox_v1.html;.','--add-data','data;data','--add-data','Reference;Reference','--add-data','Catalog;Catalog','--hidden-import','webview','--hidden-import','win32api','--hidden-import','win32con','--hidden-import','win32crypt','--hidden-import','winreg','--hidden-import','psutil','--collect-all','selenium','--collect-all','openpyxl','--collect-all','PIL','--exclude-module','PyQt5','--exclude-module','PyQt6','--exclude-module','PySide2','--exclude-module','PySide6','--exclude-module','gi','itero_toolbox.py'])"
+python -c "import PyInstaller.__main__; PyInstaller.__main__.run(['--onefile','--windowed','--name','iTero_Toolbox_V1_3_6','--icon','Reference\iterologo2.ico','--add-data','itero_toolbox_v1.html;.','--add-data','data;data','--add-data','Reference;Reference','--add-data','Catalog;Catalog','--add-data','Vendor;Vendor','--hidden-import','webview','--hidden-import','win32api','--hidden-import','win32con','--hidden-import','win32crypt','--hidden-import','winreg','--hidden-import','psutil','--collect-all','selenium','--collect-all','openpyxl','--collect-all','PIL','--exclude-module','PyQt5','--exclude-module','PyQt6','--exclude-module','PySide2','--exclude-module','PySide6','--exclude-module','gi','itero_toolbox.py'])"
 
 echo [4/4] Checking output...
-if exist "dist\iTero_Toolbox_V1_2_2.exe" (
+if exist "dist\iTero_Toolbox_V1_3_6.exe" (
     echo.
     echo  BUILD COMPLETE
-    echo  Output: dist\iTero_Toolbox_V1_2_2.exe
+    echo  Output: dist\iTero_Toolbox_V1_3_6.exe
     echo  This single exe is self-contained — copy it anywhere and run it,
     echo  no Python or pip install needed on the target PC.
     echo.

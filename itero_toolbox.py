@@ -13,9 +13,7 @@ Usage:
 
 import sys
 import os
-import ctypes
 import json
-import threading
 from pathlib import Path
 
 # A --windowed/onefile build has no console, so PyInstaller leaves
@@ -133,11 +131,8 @@ class ToolboxAPI:
     def open_woa_collage(self, agent_email=""):
         return backend.open_woa_collage(agent_email)
 
-    def generate_link_unlink_excel(self, data):
-        return backend.generate_link_unlink_excel(data)
-
-    def esc_report_export(self, entries=None):
-        return backend.esc_report_export(entries or [])
+    def esc_report_export(self, entries=None, agent_name=""):
+        return backend.esc_report_export(entries or [], agent_name)
 
     def esc_report_sf_lookup(self, ticket_number="", close_after=True):
         return backend.esc_report_sf_lookup(ticket_number, close_after)
@@ -150,12 +145,6 @@ class ToolboxAPI:
 
     def open_collage_file(self, collage_type):
         return backend.open_collage_file(collage_type)
-
-    def get_catalog_parts(self, model=""):
-        return backend.get_catalog_parts(model)
-
-    def fetch_sf_case_title(self, url=""):
-        return backend.fetch_sf_case_title(url)
 
     # ── User Profile ────────────────────────
     def get_user_profile(self):
@@ -202,7 +191,7 @@ class ToolboxAPI:
     def mat_logout(self):
         return backend.mat_logout()
 
-    # ── Salesforce (SF) — ticket checker ────
+    # ── Salesforce (SF) ──────────────────────
     def sf_open_home(self):
         return backend.sf_open_home()
 
@@ -273,6 +262,21 @@ class ToolboxAPI:
             pass
         return json.dumps({"status": "ok"})
 
+    def win_tray(self):
+        """'Run in background (Hotkeys only)' — hide the window and drop to
+        a system tray icon. backend.start_hotkey_listener()'s thread keeps
+        running untouched (it's independent of the window entirely); only
+        the UI goes away. Restore via the tray icon's 'Open' item or a
+        double-click; 'Exit' there fully quits, hotkeys included."""
+        global _window
+        try:
+            _show_tray_icon()
+            if _window:
+                _window.hide()
+        except Exception as e:
+            return json.dumps({"status": "error", "msg": str(e)})
+        return json.dumps({"status": "ok"})
+
     def win_lock_size(self, locked):
         global _window
         try:
@@ -284,29 +288,62 @@ class ToolboxAPI:
                     new_style = style & ~win32con.WS_THICKFRAME
                 else:
                     new_style = style | win32con.WS_THICKFRAME
+                rect = win32gui.GetWindowRect(hwnd)
                 win32gui.SetWindowLong(hwnd, win32con.GWL_STYLE, new_style)
                 topmost = win32con.HWND_TOPMOST if locked else win32con.HWND_NOTOPMOST
                 win32gui.SetWindowPos(hwnd, topmost, 0, 0, 0, 0,
                     win32con.SWP_NOMOVE | win32con.SWP_NOSIZE | win32con.SWP_FRAMECHANGED)
+                if locked:
+                    _lock_state["size"] = (rect[2] - rect[0], rect[3] - rect[1])
+                    _start_lock_guard()
+                else:
+                    _lock_state["size"] = None
         except Exception:
             pass
         return json.dumps({"status": "ok"})
 
-    def win_move(self, dx, dy):
+    def win_start_drag(self):
+        """Drag the window by polling the cursor position, instead of
+        relying on the OS's native SC_MOVE.
+
+        SC_MOVE (via ReleaseCapture + WM_SYSCOMMAND) is the standard trick
+        for dragging a borderless window, but it silently does nothing here:
+        _strip_caption() removes WS_CAPTION at startup, and Windows' built-in
+        move loop requires it. Neither the earlier SendMessage nor
+        PostMessage version ever actually moved the window because of this
+        — SendMessage additionally blocked the JS<->Python bridge call for
+        the whole drag, which crashed WebView2.
+
+        So this manually tracks the drag instead: record the cursor and
+        window position once, then poll GetCursorPos() and reposition the
+        window with SetWindowPos() until the left button is released. That
+        polling runs on a background thread so this method (and the bridge
+        call that invoked it) returns immediately, and it never round-trips
+        through JS on every mousemove — the original win_move did that and
+        crashed the app on a fast drag from flooding the bridge.
+        """
         global _window
-        try:
-            import win32gui
-            hwnd = win32gui.FindWindow(None, _window.title)
-            if hwnd:
-                rect = win32gui.GetWindowRect(hwnd)
-                win32gui.MoveWindow(
-                    hwnd,
-                    rect[0] + int(dx), rect[1] + int(dy),
-                    rect[2] - rect[0], rect[3] - rect[1],
-                    True
-                )
-        except Exception:
-            pass
+
+        def _do_drag():
+            try:
+                import time
+                import win32gui, win32con, win32api
+                hwnd = win32gui.FindWindow(None, _window.title)
+                if not hwnd:
+                    return
+                start_x, start_y = win32api.GetCursorPos()
+                left, top, _, _ = win32gui.GetWindowRect(hwnd)
+                while win32api.GetAsyncKeyState(0x01) & 0x8000:  # VK_LBUTTON held
+                    cx, cy = win32api.GetCursorPos()
+                    win32gui.SetWindowPos(hwnd, None,
+                        left + (cx - start_x), top + (cy - start_y), 0, 0,
+                        win32con.SWP_NOSIZE | win32con.SWP_NOZORDER | win32con.SWP_NOACTIVATE)
+                    time.sleep(0.01)
+            except Exception:
+                pass
+
+        import threading
+        threading.Thread(target=_do_drag, daemon=True).start()
         return json.dumps({"status": "ok"})
 
 
@@ -372,8 +409,16 @@ def _versioned_html_path(html_path):
                     os.remove(stale)
                 except OSError:
                     pass
-            with open(versioned, "wb") as f:
+            # Write to a per-process temp name and rename into place instead
+            # of writing `versioned` directly — os.replace is atomic on the
+            # same volume, so a process killed mid-write (or two instances
+            # racing on this same digest) can never leave a truncated file
+            # sitting at the hashed path, which `os.path.exists(versioned)`
+            # above would otherwise trust forever on every later launch.
+            tmp = versioned + f".tmp{os.getpid()}"
+            with open(tmp, "wb") as f:
                 f.write(content)
+            os.replace(tmp, versioned)
         return versioned
     except Exception:
         return html_path
@@ -384,24 +429,59 @@ def _versioned_html_path(html_path):
 # ─────────────────────────────────────────────
 
 def _enable_context_menu():
-    """Re-enable WebView2's native right-click context menu.
+    """Re-enable WebView2's native right-click context menu (Cut/Copy/Paste
+    and spelling suggestions on a misspelled word both live here).
 
     pywebview ties AreDefaultContextMenusEnabled to the same debug flag as
     AreDevToolsEnabled (see webview.platforms.edgechromium.on_webview_ready)
     — with debug off (the default here), WebView2 suppresses its whole
-    native context menu, spelling-suggestion popup included. This flips
-    just that one setting back on directly on the live CoreWebView2
-    instance, leaving AreDevToolsEnabled exactly as debug_mode set it.
+    native context menu. This flips just that one setting back on directly
+    on the live CoreWebView2 instance, leaving AreDevToolsEnabled exactly
+    as debug_mode set it.
+
+    The write has to happen on the WinForms UI thread. pywebview's own
+    webview.start() always runs the caller's func= (this whole call chain:
+    _on_start -> _strip_caption -> here) on a plain background
+    threading.Thread, never the thread that actually owns the WebView2
+    COM control — writing the setting cross-thread doesn't raise (pythonnet
+    property writes on a COM object don't get WinForms' usual
+    cross-thread guard), so the assignment looked like it succeeded (no
+    exception, logged as "Enabled") while never actually reaching the real
+    browser. Control.Invoke() marshals it onto the right thread properly.
+
+    Retries a few times with a short wait — the caller already waits 0.6s
+    before the first attempt, but CoreWebView2 registering itself in
+    BrowserView.instances is a separate async step that isn't guaranteed
+    to have finished by then. Every attempt (and the final outcome) is
+    logged rather than swallowed, since a silent failure here previously
+    looked identical to "it just doesn't work" with no way to tell why.
     """
-    try:
-        from webview.platforms.winforms import BrowserView
-        inst = BrowserView.instances.get(_window.uid)
-        browser = getattr(inst, "browser", None)
-        core = browser.web_view.CoreWebView2 if browser else None
-        if core:
-            core.Settings.AreDefaultContextMenusEnabled = True
-    except Exception:
-        pass
+    import time
+    for attempt in range(5):
+        try:
+            from webview.platforms.winforms import BrowserView
+            inst = BrowserView.instances.get(_window.uid)
+            browser = getattr(inst, "browser", None)
+            web_view = getattr(browser, "web_view", None)
+            core = web_view.CoreWebView2 if web_view else None
+            if core and web_view:
+                def _apply():
+                    core.Settings.AreDefaultContextMenusEnabled = True
+                if web_view.InvokeRequired:
+                    from System.Windows.Forms import MethodInvoker
+                    web_view.Invoke(MethodInvoker(_apply))
+                else:
+                    _apply()
+                print(f'[CTXMENU] Enabled on attempt {attempt + 1} '
+                      f'(marshaled={web_view.InvokeRequired})', flush=True)
+                return
+            print(f'[CTXMENU] attempt {attempt + 1}: CoreWebView2 not ready yet '
+                  f'(inst={inst is not None}, browser={browser is not None})', flush=True)
+        except Exception as e:
+            print(f'[CTXMENU] attempt {attempt + 1} failed: {e}', flush=True)
+        time.sleep(0.5)
+    print('[CTXMENU] Gave up after 5 attempts — context menu / spellcheck '
+          'suggestions may not work this session.', flush=True)
 
 
 def _set_window_icon(hwnd):
@@ -426,6 +506,51 @@ def _set_window_icon(hwnd):
         win32gui.SendMessage(hwnd, win32con.WM_SETICON, win32con.ICON_SMALL, hicon_small)
     except Exception:
         pass
+
+
+_lock_state = {"size": None, "thread": None}
+
+
+def _start_lock_guard():
+    """Hold the window at its locked size.
+
+    The caption/thickframe styles are stripped behind WinForms' back, so
+    WinForms still believes the form has a full sizable caption frame.
+    Whenever it re-applies its bounds — workstation lock/unlock, RDP
+    reconnect, sleep/resume, docking, DPI or display changes — it re-adds
+    that phantom caption + border on top of the real size, and the window
+    grows a bit more each time. While locked, snap it back to the size it
+    had when the lock was engaged.
+    """
+    t = _lock_state["thread"]
+    if t and t.is_alive():
+        return
+
+    def _guard():
+        import time
+        import win32gui, win32con
+        while _lock_state["size"] is not None:
+            time.sleep(0.5)
+            size = _lock_state["size"]
+            if size is None:
+                break
+            try:
+                hwnd = win32gui.FindWindow(None, _window.title)
+                if not hwnd or win32gui.IsIconic(hwnd):
+                    continue
+                if win32gui.GetWindowPlacement(hwnd)[1] == win32con.SW_SHOWMAXIMIZED:
+                    continue
+                x, y, r, b = win32gui.GetWindowRect(hwnd)
+                if (r - x, b - y) != size:
+                    win32gui.SetWindowPos(hwnd, None, 0, 0, size[0], size[1],
+                        win32con.SWP_NOMOVE | win32con.SWP_NOZORDER | win32con.SWP_NOACTIVATE)
+            except Exception:
+                pass
+
+    import threading
+    t = threading.Thread(target=_guard, daemon=True)
+    _lock_state["thread"] = t
+    t.start()
 
 
 def _strip_caption():
@@ -489,6 +614,143 @@ def _strip_caption():
 
 
 # ─────────────────────────────────────────────
+# SYSTEM TRAY — "Run in background (Hotkeys only)"
+# ─────────────────────────────────────────────
+
+_tray_icon = None  # System.Windows.Forms.NotifyIcon, built once and reused
+
+
+def _get_ui_control():
+    """The live WebView2-hosting Control — the WinForms UI thread that owns
+    pywebview's actual message loop. Every CLR call that has to land on
+    that thread (not the background thread webview.start(func=...) itself
+    runs on — see _enable_context_menu's docstring for why that
+    distinction matters) is marshaled through this."""
+    try:
+        from webview.platforms.winforms import BrowserView
+        inst = BrowserView.instances.get(_window.uid) if _window else None
+        browser = getattr(inst, "browser", None)
+        return getattr(browser, "web_view", None)
+    except Exception:
+        return None
+
+
+def _run_on_ui_thread(fn):
+    """Marshal fn onto the WinForms UI thread, retrying briefly while the
+    control isn't ready yet — same BrowserView.instances-not-populated-yet
+    race _enable_context_menu guards against with its own 5-attempt retry.
+    Only falls back to calling fn() directly once those retries are
+    exhausted: for _show_tray_icon's _build(), running off the UI thread
+    leaves the NotifyIcon's Click/DoubleClick handlers dead, so reaching
+    for that fallback immediately (instead of retrying first) defeated the
+    whole point most of the time."""
+    import time
+    for attempt in range(5):
+        web_view = _get_ui_control()
+        if web_view is not None:
+            try:
+                if web_view.InvokeRequired:
+                    from System.Windows.Forms import MethodInvoker
+                    web_view.Invoke(MethodInvoker(fn))
+                else:
+                    fn()
+                return
+            except Exception:
+                pass
+        time.sleep(0.5)
+    fn()
+
+
+def _show_tray_icon():
+    """Builds (once) and shows the tray icon behind "Run in background
+    (Hotkeys only)" — win_tray() hides the main window right after this
+    returns, leaving just this icon in the notification area while
+    backend.start_hotkey_listener()'s thread (already running independent
+    of the window) keeps firing hotkeys. Has to be built on the WinForms
+    UI thread: NotifyIcon dispatches its own Click/DoubleClick events on
+    whichever thread created it, so building it from webview.start()'s
+    background thread would leave it sitting there dead to every click."""
+    def _build():
+        global _tray_icon
+        if _tray_icon is not None:
+            _tray_icon.Visible = True
+            return
+        from webview.platforms.winforms import BrowserView  # noqa: F401 — CLR assembly load side effect, see _enable_context_menu
+        from System.Windows.Forms import NotifyIcon, ContextMenuStrip, ToolStripMenuItem
+        from System.Drawing import Icon
+
+        ni = NotifyIcon()
+        try:
+            icon_path = get_icon_path()
+            if os.path.exists(icon_path):
+                ni.Icon = Icon(icon_path)
+        except Exception:
+            pass
+        ni.Text = "iTero Toolbox — Hotkeys running"
+
+        menu = ContextMenuStrip()
+        open_item = ToolStripMenuItem("Open iTero Toolbox")
+        open_item.Click += lambda s, e: _tray_restore()
+        exit_item = ToolStripMenuItem("Exit (stops hotkeys)")
+        exit_item.Click += lambda s, e: _tray_exit()
+        menu.Items.Add(open_item)
+        menu.Items.Add(exit_item)
+        ni.ContextMenuStrip = menu
+        ni.DoubleClick += lambda s, e: _tray_restore()
+
+        ni.Visible = True
+        _tray_icon = ni
+
+    _run_on_ui_thread(_build)
+
+
+def _tray_restore():
+    """'Open iTero Toolbox' / double-click on the tray icon — bring the
+    window back and drop the tray icon (the usual "minimize to tray"
+    convention: the icon only shows while the window is hidden)."""
+    global _tray_icon
+    try:
+        if _window:
+            _window.show()
+            _window.restore()
+    except Exception:
+        pass
+    try:
+        if _tray_icon is not None:
+            _tray_icon.Visible = False
+    except Exception:
+        pass
+
+
+def _tray_exit():
+    """'Exit' on the tray menu — a full quit, hotkeys included. destroy()
+    unblocks webview.start() in main(), whose existing post-loop cleanup
+    (backend.stop_hotkey_listener(), _dispose_tray_icon(), closing the SF/
+    MAT Selenium browsers) already runs no matter which door the app
+    leaves through, so nothing extra is needed here."""
+    try:
+        if _window:
+            _window.destroy()
+    except Exception:
+        pass
+
+
+def _dispose_tray_icon():
+    """Called once webview.start() returns, regardless of which door the
+    app left through (custom close button, Alt+F4, or Exit on the tray
+    menu) — an undisposed NotifyIcon can leave a ghost icon sitting in the
+    tray until the user mouses over it."""
+    global _tray_icon
+    try:
+        if _tray_icon is not None:
+            _tray_icon.Visible = False
+            _tray_icon.Dispose()
+    except Exception:
+        pass
+    _tray_icon = None
+
+
+# ─────────────────────────────────────────────
 # MAIN
 # ─────────────────────────────────────────────
 
@@ -532,7 +794,9 @@ def main():
 
     for attempt in range(max_attempts):
         _window = webview.create_window(
-            title="iTero Support Toolbox — V1.2.2",
+            # Every win32 call finds the window by this title — the dev
+            # copy needs its own or it would move/lock the exe's window.
+            title="iTero Support Toolbox — V1.3.6" + (" [DEV]" if backend.IS_DEV else ""),
             url=Path(serve_path).as_uri(),
             js_api=api,
             width=700,
@@ -568,7 +832,8 @@ def main():
             gui="edgechromium",
             debug=debug_mode,
             private_mode=False,
-            storage_path=os.path.join(os.environ.get("TEMP", "C:\\Temp"), "itero_toolbox_cache"),
+            storage_path=os.path.join(os.environ.get("TEMP", "C:\\Temp"),
+                                      "itero_toolbox_cache" + backend.DEV_SUFFIX),
         )
 
         if not load_failed["flag"]:
@@ -578,6 +843,7 @@ def main():
             time.sleep(backoff_schedule[attempt])
 
     backend.stop_hotkey_listener()
+    _dispose_tray_icon()
 
     if load_failed["flag"]:
         import tkinter as tk

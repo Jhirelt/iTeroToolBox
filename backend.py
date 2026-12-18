@@ -14,8 +14,18 @@ import ctypes.wintypes
 import winreg
 import socket
 import threading
-from datetime import datetime
+from datetime import datetime, timedelta, time as dt_time
 from pathlib import Path
+
+
+# Running from source (python itero_toolbox.py) rather than the built exe.
+# The dev copy has to coexist with the installed exe running at the same
+# time, so anything one process locks exclusively — Edge profiles,
+# WebView2 cache, global hotkeys, window title lookups — gets its own
+# "_dev" variant. Plain JSON settings stay shared on purpose, so dev runs
+# with the same configuration.
+IS_DEV = not getattr(sys, "frozen", False)
+DEV_SUFFIX = "_dev" if IS_DEV else ""
 
 
 # ─────────────────────────────────────────────
@@ -186,7 +196,11 @@ def run_ipconfig():
 
 
 def run_ping(target="8.8.8.8"):
-    out, stderr, rc = _run(f"ping -n 4 {target}")
+    # Run as an argv list (shell=False) rather than interpolating target into
+    # a shell string — target is exposed straight through to this API from
+    # the webview's JS context, and shell=True would let a value like
+    # "8.8.8.8 & calc.exe" execute as a second command.
+    out, stderr, rc = _run(["ping", "-n", "4", target], shell=False)
     return ok(out) if rc == 0 else err(out or stderr)
 
 
@@ -407,14 +421,23 @@ def open_html_file(path):
 
 
 def get_filter_events(event_ids="41,12,105", max_events=15):
-    cmd = (
-        f'powershell -NoProfile -Command '
-        f'"Get-WinEvent -FilterHashtable @{{LogName=\'System\'; '
-        f'Id={event_ids}}} -MaxEvents {max_events} -ErrorAction SilentlyContinue | '
-        f'Select-Object TimeCreated,Id,LevelDisplayName,Message | '
-        f'Format-List"'
+    try:
+        ids = [str(int(x.strip())) for x in str(event_ids).split(',') if x.strip()]
+    except ValueError:
+        return err("Invalid event_ids: must be a comma-separated list of integers")
+    if not ids:
+        return err("No event IDs provided")
+    try:
+        max_n = int(max_events)
+    except (TypeError, ValueError):
+        return err("Invalid max_events: must be an integer")
+    script = (
+        f"Get-WinEvent -FilterHashtable @{{LogName='System'; "
+        f"Id={','.join(ids)}}} -MaxEvents {max_n} -ErrorAction SilentlyContinue | "
+        f"Select-Object TimeCreated,Id,LevelDisplayName,Message | Format-List"
     )
-    out, stderr, rc = _run(cmd, timeout=20)
+    cmd = ["powershell", "-NoProfile", "-Command", script]
+    out, stderr, rc = _run(cmd, shell=False, timeout=20)
     return ok(out) if out else err(stderr or "No matching events found")
 
 
@@ -434,142 +457,59 @@ def open_woa_collage(agent_email=""):
     """Save WOA reference collage to known path and open File Explorer there."""
     import shutil, sys
 
-    if getattr(sys, 'frozen', False):
-        base = Path(sys._MEIPASS)
-    else:
-        base = Path(__file__).parent
-
-    src = base / "Reference" / "WOA" / "wand_reference_WOA.png"
-    dest_dir = Path(r"C:\iTeroToolbox\Reference\WOA")
-    dest_dir.mkdir(parents=True, exist_ok=True)
-    dest = dest_dir / "wand_reference_WOA.png"
-
-    if not src.exists():
-        alt = Path(__file__).parent / "Reference" / "WOA" / "wand_reference_WOA.png"
-        if alt.exists():
-            src = alt
-
-    if src.exists():
-        shutil.copy2(str(src), str(dest))
-
-    if not dest.exists():
-        return err(f"Collage not found. Place wand_reference_WOA.png in {dest_dir}")
-
-    if agent_email:
-        try:
-            from PIL import Image, ImageDraw, ImageFont
-            img = Image.open(str(dest))
-            draw = ImageDraw.Draw(img)
-            try:
-                font = ImageFont.truetype("C:\\Windows\\Fonts\\arial.ttf", 18)
-            except Exception:
-                font = ImageFont.load_default()
-            text = f"Sent by: {agent_email}"
-            draw.rectangle([8, img.height-34, 520, img.height-4], fill=(20,22,30))
-            draw.text((12, img.height-30), text, fill=(100,200,255), font=font)
-            img.save(str(dest))
-        except Exception:
-            pass
-
-    subprocess.Popen(f'explorer /select,"{dest}"', shell=True)
-    return ok({"path": str(dest), "msg": f"File Explorer opened → {dest}"})
-
-
-def generate_link_unlink_excel(data):
-    """Generate compact Link/Unlink Excel — MAT, Unlink, Link only."""
     try:
-        from openpyxl import Workbook
-        from openpyxl.styles import Font, PatternFill, Alignment, Border, Side
-        from openpyxl.utils import get_column_letter
-        from datetime import datetime
+        if getattr(sys, 'frozen', False):
+            base = Path(sys._MEIPASS)
+        else:
+            base = Path(__file__).parent
 
-        mat    = data.get('mat', '')
-        unlink = data.get('unlink', '')
-        link   = data.get('link', '')
-        agent  = data.get('agent', '') or 'Agent'
-        date_s = datetime.now().strftime('%Y-%m-%d')
-        ts     = datetime.now().strftime('%Y%m%d_%H%M%S')
-
-        dest_dir = Path(r'C:\iTeroToolbox\LinkUnlink')
+        src = base / "Reference" / "WOA" / "wand_reference_WOA.png"
+        dest_dir = Path(r"C:\iTeroToolbox\Reference\WOA")
         dest_dir.mkdir(parents=True, exist_ok=True)
-        fname = f'LinkUnlink_{ts}.xlsx'
-        dest  = dest_dir / fname
+        dest = dest_dir / "wand_reference_WOA.png"
 
-        wb = Workbook()
-        ws = wb.active
-        ws.title = 'Link-Unlink'
+        if not src.exists():
+            alt = Path(__file__).parent / "Reference" / "WOA" / "wand_reference_WOA.png"
+            if alt.exists():
+                src = alt
 
-        thin   = Side(style='thin', color='CCCCCC')
-        border = Border(left=thin, right=thin, top=thin, bottom=thin)
-        center = Alignment(horizontal='center', vertical='center')
-        left   = Alignment(horizontal='left',   vertical='center')
+        if src.exists():
+            shutil.copy2(str(src), str(dest))
 
-        # Title
-        ws.merge_cells('A1:C1')
-        ws['A1'].value     = f'iTero Link/Unlink Request — {agent} — {date_s}'
-        ws['A1'].font      = Font(name='Arial', bold=True, size=12, color='1F3A6E')
-        ws['A1'].alignment = center
+        if not dest.exists():
+            return err(f"Collage not found. Place wand_reference_WOA.png in {dest_dir}")
 
-        # Headers
-        headers = ['MAT Person', 'SFDC Contact ID', 'Action']
-        hdr_font = Font(name='Arial', bold=True, color='FFFFFF', size=11)
-        hdr_fill = PatternFill('solid', start_color='1F3A6E')
-        for col, h in enumerate(headers, 1):
-            c = ws.cell(row=3, column=col, value=h)
-            c.font = hdr_font; c.fill = hdr_fill
-            c.alignment = center; c.border = border
+        if agent_email:
+            try:
+                from PIL import Image, ImageDraw, ImageFont
+                img = Image.open(str(dest))
+                draw = ImageDraw.Draw(img)
+                try:
+                    font = ImageFont.truetype("C:\\Windows\\Fonts\\arial.ttf", 18)
+                except Exception:
+                    font = ImageFont.load_default()
+                text = f"Sent by: {agent_email}"
+                draw.rectangle([8, img.height-34, 520, img.height-4], fill=(20,22,30))
+                draw.text((12, img.height-30), text, fill=(100,200,255), font=font)
+                img.save(str(dest))
+            except Exception:
+                pass
 
-        # Unlink row
-        unlink_fill = PatternFill('solid', start_color='FFDCDC')
-        for col, val in enumerate([mat, unlink, 'Unlink'], 1):
-            c = ws.cell(row=4, column=col, value=val)
-            c.fill = unlink_fill; c.border = border; c.alignment = left
-            c.font = Font(name='Arial', bold=(col==3), color='C0392B' if col==3 else '000000', size=11)
-
-        # Link row
-        link_fill = PatternFill('solid', start_color='DCFFE4')
-        for col, val in enumerate([mat, link, 'Link'], 1):
-            c = ws.cell(row=5, column=col, value=val)
-            c.fill = link_fill; c.border = border; c.alignment = left
-            c.font = Font(name='Arial', bold=(col==3), color='1E7E34' if col==3 else '000000', size=11)
-
-        # Column widths
-        for i, w in enumerate([20, 24, 14], 1):
-            ws.column_dimensions[get_column_letter(i)].width = w
-        ws.row_dimensions[1].height = 24
-        ws.row_dimensions[3].height = 20
-
-        wb.save(str(dest))
         subprocess.Popen(f'explorer /select,"{dest}"', shell=True)
-        return ok({'path': str(dest), 'filename': fname})
-
+        return ok({"path": str(dest), "msg": f"File Explorer opened → {dest}"})
     except Exception as e:
-        return err(f'Failed to generate Excel: {e}')
+        return err(str(e))
 
 
-def esc_report_export(entries):
-    """Export the Escalations Report log to an Excel file with two sheets:
-
-    'Escalations Report' — one row per logged ticket (Model, Serial Number,
-    Ticket/Issue/Sub-Issue Type, Solution Provided, CSAT). No date/saved-at
-    column — these reports are always for one week's worth of tickets, so
-    a per-row date is redundant.
-
-    'Statistics' — a count + percentage-of-total table and a pie chart for
-    each of Model, Ticket Type, Issue Type, Sub-Issue Type, and Solution
-    Provided. Each field's percentage base is only the tickets that
-    actually have that field filled in — one ticket missing, say, Sub-Issue
-    Type just isn't counted in that one breakdown, not dropped from the
-    report or the other breakdowns.
+def esc_report_export(entries, agent_name=""):
+    """Export the Escalations Report log using report.py's format: a single
+    'Summary' sheet with Key Figures, Closed Tickets, Breakdown by Category,
+    Case Handlers/Origin/Validity, and (when there are any) an Open Tickets
+    section — all computed from `entries`, nothing written by hand.
     """
     try:
-        from openpyxl import Workbook
-        from openpyxl.styles import Font, PatternFill, Alignment, Border, Side
-        from openpyxl.utils import get_column_letter
-        from openpyxl.chart import PieChart, Reference
-        from openpyxl.chart.label import DataLabelList
+        from report import make_report
         from datetime import datetime
-        from collections import Counter
 
         entries = entries or []
         ts = datetime.now().strftime('%Y%m%d_%H%M%S')
@@ -578,108 +518,67 @@ def esc_report_export(entries):
         fname = f'EscReport_{ts}.xlsx'
         dest  = dest_dir / fname
 
-        wb = Workbook()
-        ws = wb.active
-        ws.title = 'Escalations Report'
+        # Open tickets aren't resolved yet — Key Figures/Closed Tickets/
+        # Breakdown/Handlers below are all about what's ALREADY closed in
+        # the period, so only actually-closed entries feed them. Missing
+        # 'status' (entries saved before Open Tickets existed) defaults to
+        # closed, same as the frontend does.
+        closed_entries = [e for e in entries if (e.get('status') or 'closed') != 'open']
+        open_entries   = [e for e in entries if (e.get('status') or 'closed') == 'open']
 
-        thin   = Side(style='thin', color='CCCCCC')
-        border = Border(left=thin, right=thin, top=thin, bottom=thin)
-        center = Alignment(horizontal='center', vertical='center')
-        left   = Alignment(horizontal='left', vertical='top', wrap_text=True)
-        hdr_font = Font(name='Arial', bold=True, color='FFFFFF', size=11)
-        hdr_fill = PatternFill('solid', start_color='1F3A6E')
+        tickets = [{
+            'ticket':      e.get('ticket', ''),
+            'model':       e.get('model', ''),
+            'ticket_type': e.get('ticketType', ''),
+            'issue_type':  e.get('issueType', ''),
+            'sub_issue':   e.get('subIssueType', ''),
+            'outcome':     e.get('solution', ''),
+            'csat':        e.get('csat', ''),
+            'resolution_hours': e.get('resolutionHours') or 0,
+        } for e in closed_entries]
 
-        headers = ['Ticket Number', 'Model', 'Serial Number', 'Ticket Type', 'Issue Type',
-                   'Sub-Issue Type', 'Solution Provided', 'CSAT', 'Origin of the Escalation',
-                   'Previous Case Handler']
-        for col, h in enumerate(headers, 1):
-            c = ws.cell(row=1, column=col, value=h)
-            c.font = hdr_font; c.fill = hdr_fill
-            c.alignment = center; c.border = border
+        handlers = [{
+            'ticket':   e.get('ticket', ''),
+            'handler':  e.get('previousHandler', ''),
+            # The UI's Validity control is a Valid/Avoidable toggle that
+            # always displays "Avoidable" for an untouched ticket — the
+            # export has to agree, or an untouched ticket would silently
+            # drop out of both KPI counts instead of counting as Avoidable.
+            'validity': e.get('validity') or 'Avoidable',
+            'origin':   e.get('origin', ''),
+        } for e in closed_entries]
 
-        row = 2
-        for e in entries:
-            vals = [
-                e.get('ticket', ''), e.get('model', ''), e.get('serialNumber', ''),
-                e.get('ticketType', ''), e.get('issueType', ''), e.get('subIssueType', ''),
-                e.get('solution', ''), e.get('csat', ''), e.get('origin', ''),
-                e.get('previousHandler', ''),
-            ]
-            for col, val in enumerate(vals, 1):
-                c = ws.cell(row=row, column=col, value=val)
-                c.border = border; c.alignment = left
-            row += 1
+        open_tickets = [{
+            'ticket':      e.get('ticket', ''),
+            'model':       e.get('model', ''),
+            'ticket_type': e.get('ticketType', ''),
+            'issue_type':  e.get('issueType', ''),
+            'sub_issue':   e.get('subIssueType', ''),
+            'comment':     e.get('comment', ''),
+            'handler':     e.get('previousHandler', ''),
+            'validity':    e.get('validity') or 'Avoidable',
+            'origin':      e.get('origin', ''),
+        } for e in open_entries]
 
-        for i, w in enumerate([16, 24, 18, 18, 22, 24, 45, 10, 26, 22], 1):
-            ws.column_dimensions[get_column_letter(i)].width = w
-        ws.row_dimensions[1].height = 20
-        ws.freeze_panes = 'A2'
+        # Excel-only fields (never shown in the app) — every logged ticket,
+        # open or closed, in the same order as the sections above.
+        details = [{
+            'ticket':             e.get('ticket', ''),
+            'status':             'Open' if (e.get('status') or 'closed') == 'open' else 'Closed',
+            'priority':           e.get('priority', ''),
+            'internal_requestor': e.get('internalRequestor', ''),
+            'date_opened':        _parse_sf_datetime(e.get('dateOpened')) or e.get('dateOpened', ''),
+            'date_closed':        _parse_sf_datetime(e.get('dateClosed')) or e.get('dateClosed', ''),
+            'days_open':          e.get('daysOpen', ''),
+        } for e in closed_entries + open_entries]
 
-        # ── Statistics sheet ──────────────────────────────────────
-        stats_ws = wb.create_sheet('Statistics')
-        stat_fields = [
-            ('model',        'Scanner Model'),
-            ('ticketType',   'Ticket Type'),
-            ('issueType',    'Issue Type'),
-            ('subIssueType', 'Sub-Issue Type'),
-            ('solution',     'Solution Provided'),
-        ]
-        MIN_BLOCK_ROWS = 18  # leaves enough room for the pie chart regardless of row count
+        month_year = datetime.now().strftime('%B %Y')
+        n = len(closed_entries)
+        period = f'{month_year}  -  {n} closed escalation{"s" if n != 1 else ""}'
+        title = '  |  '.join(p for p in ['CSC Escalations', month_year, agent_name] if p)
 
-        cur_row = 1
-        for field_key, field_label in stat_fields:
-            counts = Counter(
-                (e.get(field_key) or '').strip()
-                for e in entries
-                if (e.get(field_key) or '').strip()
-            )
-            total = sum(counts.values())
-
-            title_cell = stats_ws.cell(row=cur_row, column=1, value=field_label)
-            title_cell.font = Font(name='Arial', bold=True, size=13, color='1F3A6E')
-            block_start = cur_row
-            cur_row += 1
-
-            if not total:
-                stats_ws.cell(row=cur_row, column=1, value='No data for this field yet').font = Font(italic=True, color='888888')
-                cur_row = block_start + MIN_BLOCK_ROWS
-                continue
-
-            table_row = cur_row
-            for col, h in enumerate(['Value', 'Count', '% of total'], 1):
-                c = stats_ws.cell(row=table_row, column=col, value=h)
-                c.font = hdr_font; c.fill = hdr_fill
-                c.alignment = center; c.border = border
-            cur_row += 1
-
-            data_start = cur_row
-            for val, cnt in counts.most_common():
-                stats_ws.cell(row=cur_row, column=1, value=val).border = border
-                stats_ws.cell(row=cur_row, column=2, value=cnt).border = border
-                pct_cell = stats_ws.cell(row=cur_row, column=3, value=cnt / total)
-                pct_cell.number_format = '0.0%'
-                pct_cell.border = border
-                cur_row += 1
-            data_end = cur_row - 1
-
-            chart = PieChart()
-            chart.title = f'{field_label} ({total} tickets)'
-            data = Reference(stats_ws, min_col=2, min_row=table_row, max_row=data_end)
-            cats = Reference(stats_ws, min_col=1, min_row=data_start, max_row=data_end)
-            chart.add_data(data, titles_from_data=True)
-            chart.set_categories(cats)
-            chart.dataLabels = DataLabelList()
-            chart.dataLabels.showPercent = True
-            chart.height = 8
-            chart.width = 13
-            stats_ws.add_chart(chart, f'E{table_row}')
-
-            cur_row = max(data_end + 2, block_start + MIN_BLOCK_ROWS)
-
-        for i, w in enumerate([34, 10, 12], 1):
-            stats_ws.column_dimensions[get_column_letter(i)].width = w
-
-        wb.save(str(dest))
+        make_report(tickets, handlers, period=period, title=title, out=str(dest),
+                    open_tickets=open_tickets, details=details)
         subprocess.Popen(f'explorer /select,"{dest}"', shell=True)
         return ok({'path': str(dest), 'filename': fname})
 
@@ -691,10 +590,10 @@ def open_woa_collage_folder(path):
     """Open File Explorer selecting the given file path."""
     try:
         if os.path.exists(path):
-            subprocess.Popen(f'explorer /select,"{path}"', shell=True)
+            subprocess.Popen(['explorer', f'/select,{path}'], shell=False)
         else:
             folder = str(Path(path).parent)
-            subprocess.Popen(f'explorer "{folder}"', shell=True)
+            subprocess.Popen(['explorer', folder], shell=False)
         return ok(f'Explorer opened: {path}')
     except Exception as e:
         return err(str(e))
@@ -702,7 +601,7 @@ def open_woa_collage_folder(path):
 
 def open_collage_by_b64(collage_type, b64_data):
     """Save a base64 collage image to disk and open in Explorer."""
-    import base64, shutil
+    import base64
     try:
         # Strip data URI prefix if present
         if ',' in b64_data:
@@ -715,11 +614,12 @@ def open_collage_by_b64(collage_type, b64_data):
             'lumina': 'wand_reference_LUMINA.png',
             'woa':    'wand_reference_WOA.png',
         }
-        fname = names.get(collage_type, f'wand_reference_{collage_type}.png')
-        dest = dest_dir / fname
+        if collage_type not in names:
+            return err(f'Unknown collage type: {collage_type}')
+        dest = dest_dir / names[collage_type]
         with open(str(dest), 'wb') as f:
             f.write(img_bytes)
-        subprocess.Popen(f'explorer /select,"{dest}"', shell=True)
+        subprocess.Popen(['explorer', f'/select,{dest}'], shell=False)
         return ok({'path': str(dest), 'msg': f'Explorer opened → {dest}'})
     except Exception as e:
         return err(str(e))
@@ -737,82 +637,26 @@ def open_collage_file(collage_type):
         return err(f'Unknown collage type: {collage_type}')
     folder, subdir, fname = config[collage_type]
     dest = Path(folder) / fname
-    # If not already in the persistent Reference subfolder, copy it there
-    # from the bundled copy (sys._MEIPASS when frozen, else the source
-    # tree next to this file) so it's easy to find/attach next time too.
-    if not dest.exists():
-        if getattr(sys, 'frozen', False):
-            base = Path(sys._MEIPASS)
-        else:
-            base = Path(__file__).parent
-        alt = base / "Reference" / subdir / fname
-        if alt.exists():
-            import shutil
-            Path(folder).mkdir(parents=True, exist_ok=True)
-            shutil.copy2(str(alt), str(dest))
-        else:
-            return err(f'Collage not found: {fname}. Place PNG in {folder}\\')
-    subprocess.Popen(f'explorer /select,"{dest}"', shell=True)
-    return ok({'path': str(dest), 'msg': f'Explorer opened -> {dest}'})
-
-
-def get_catalog_parts(model=""):
-    """Return list of parts from the bundled Catalog/ folder as base64-encoded images."""
-    import base64
-    import sys
-    if getattr(sys, 'frozen', False):
-        base = Path(sys._MEIPASS)
-    else:
-        base = Path(__file__).parent
-    catalog_dir = base / "Catalog"
-    if not catalog_dir.exists():
-        return err(f"Catalog folder not found: {catalog_dir}")
-
-    image_exts = {".jpg", ".jpeg", ".png", ".webp"}
-    parts = []
-    for f in sorted(catalog_dir.iterdir()):
-        if f.suffix.lower() not in image_exts:
-            continue
-        stem = f.stem  # e.g. "Element Wand- 108540"
-        # Parse "Part Name- CODE" or "Part Name - CODE" or just use full stem
-        m = re.match(r'^(.+?)\s*[-–]\s*(\d+)\s*$', stem)
-        if m:
-            part_name = m.group(1).strip()
-            part_code = m.group(2).strip()
-        else:
-            part_name = stem
-            part_code = ""
-        try:
-            b64 = base64.b64encode(f.read_bytes()).decode("utf-8")
-            parts.append({
-                "part_name": part_name,
-                "part_code": part_code,
-                "filename": f.name,
-                "path": str(f),
-                "b64": b64,
-                "error": False
-            })
-        except Exception as e:
-            parts.append({
-                "part_name": part_name,
-                "part_code": part_code,
-                "filename": f.name,
-                "path": str(f),
-                "b64": "",
-                "error": True
-            })
-
-    return ok(parts)
-
-
-def fetch_sf_case_title(url=""):
-    """Extract case ID from SF URL — title requires authenticated browser session."""
-    if not url:
-        return err("No URL provided")
-    m = re.search(r'/([0-9]{8,18})', url)
-    case_id = m.group(1) if m else ""
-    # Salesforce requires an authenticated browser session — cannot fetch title server-side.
-    return err(f"Salesforce requires login — fill title manually.{(' Case ID: ' + case_id) if case_id else ''}")
+    try:
+        # If not already in the persistent Reference subfolder, copy it there
+        # from the bundled copy (sys._MEIPASS when frozen, else the source
+        # tree next to this file) so it's easy to find/attach next time too.
+        if not dest.exists():
+            if getattr(sys, 'frozen', False):
+                base = Path(sys._MEIPASS)
+            else:
+                base = Path(__file__).parent
+            alt = base / "Reference" / subdir / fname
+            if alt.exists():
+                import shutil
+                Path(folder).mkdir(parents=True, exist_ok=True)
+                shutil.copy2(str(alt), str(dest))
+            else:
+                return err(f'Collage not found: {fname}. Place PNG in {folder}\\')
+        subprocess.Popen(f'explorer /select,"{dest}"', shell=True)
+        return ok({'path': str(dest), 'msg': f'Explorer opened -> {dest}'})
+    except Exception as e:
+        return err(str(e))
 
 
 # ─────────────────────────────────────────────
@@ -898,6 +742,9 @@ _INPUT_KBD    = 1
 _KF_UNICODE   = 0x0004
 _KF_KEYUP     = 0x0002
 _VK_RETURN    = 0x0D
+_VK_SHIFT     = 0x10
+_VK_CONTROL   = 0x11
+_VK_MENU      = 0x12  # Alt
 
 class _KEYBDINPUT(ctypes.Structure):
     _fields_ = [
@@ -925,31 +772,175 @@ class _MSG(ctypes.Structure):
         ('ptY',     ctypes.c_long),
     ]
 
+def _ahk_paths():
+    """Resolve the bundled AutoHotkey interpreter + typing script — works
+    both in dev (Vendor/ next to this file) and as the frozen exe
+    (sys._MEIPASS when frozen), same pattern used for Reference/Catalog/
+    data elsewhere in this file."""
+    base = Path(sys._MEIPASS) if getattr(sys, 'frozen', False) else Path(__file__).parent
+    return base / "Vendor" / "AutoHotkey64.exe", base / "Vendor" / "type_text.ahk"
+
+
+def _type_text_ahk(text):
+    """Type text by shelling out to the bundled real AutoHotkey interpreter
+    (Vendor/AutoHotkey64.exe running Vendor/type_text.ahk) instead of our
+    own hand-rolled SendInput calls.
+
+    Why: hand-rolled SendInput — even switched to real VK-code keystrokes,
+    even with delays and modifier-holding added — kept typing unreliably
+    once a TeamViewer remote-control session was in the loop (spaces
+    dropped, then irregular duplicated/missing letters). AutoHotkey's own
+    Send engine is built on the same underlying Win32 API but has ~20
+    years of refinement against exactly this class of problem, and was
+    directly confirmed reliable in this environment. Delegating to the
+    real thing beats re-deriving whatever subtlety it gets right that our
+    reimplementation doesn't.
+
+    The text is written to a temp file and the (fixed, never-templated)
+    .ahk script reads it from there — no user text ever gets embedded
+    into AHK script source, so there's no escaping/injection surface at
+    all for quotes, backticks, or anything else a hotkey's text might
+    contain.
+
+    Returns True on success, False if AutoHotkey isn't available (e.g. a
+    dev checkout missing Vendor/, or something failed) — the caller falls
+    back to the ctypes-based implementation below when this is False.
+    """
+    try:
+        ahk_exe, ahk_script = _ahk_paths()
+        if not ahk_exe.exists() or not ahk_script.exists():
+            return False
+        tmp_dir = Path(os.environ.get('TEMP', 'C:\\Temp')) / 'iTeroToolBox'
+        tmp_dir.mkdir(parents=True, exist_ok=True)
+        tmp_path = tmp_dir / f'hk_text_{os.getpid()}_{int(time.time() * 1000)}.txt'
+        try:
+            tmp_path.write_text(text, encoding='utf-8', newline='')
+            result = subprocess.run([str(ahk_exe), str(ahk_script), str(tmp_path)],
+                                     capture_output=True, timeout=15)
+            return result.returncode == 0
+        finally:
+            try:
+                tmp_path.unlink(missing_ok=True)
+            except Exception:
+                pass
+    except Exception as e:
+        print(f'[HK] AHK typing failed, falling back to SendInput: {e}', flush=True)
+        return False
+
+
 def _type_text(text, multiline=True):
-    """Inject Unicode text via SendInput. Works in TeamViewer remote sessions."""
-    user32 = ctypes.windll.user32
+    """Type text — via the bundled real AutoHotkey interpreter when it's
+    available (see _type_text_ahk, the reliable path confirmed to survive
+    a TeamViewer remote session), falling back to a hand-rolled SendInput
+    implementation of our own otherwise.
+
+    The SendInput fallback below: one character at a time with a short
+    delay between each keystroke, preferring a REAL virtual-key keystroke
+    over raw Unicode injection whenever the current keyboard layout can
+    produce the character.
+
+    Used to send every character (space included) via KEYEVENTF_UNICODE —
+    wVk=0, the character rides in wScan, Windows synthesizes it as
+    VK_PACKET. That's a comparatively exotic delivery path: plenty of
+    local software handles it fine, but a remote-control tool's own
+    keyboard hook (TeamViewer's, controlling a customer's machine) can
+    mishandle it once it's forwarding those events into a remote session
+    — observed specifically dropping every space and gluing words
+    together, while ordinary letters mostly survived. Adding a delay
+    between characters alone didn't fix it, which rules out a rate/
+    coalescing problem and points at VK_PACKET delivery itself being the
+    weak link.
+
+    VkKeyScanW(ch) asks the active layout "what real key (+ Shift/Ctrl/
+    Alt) produces this character?" — for every plain ASCII letter, digit,
+    punctuation mark and space, the answer is a normal VK code, so it can
+    be sent as an ordinary keystroke: exactly the kind of event every
+    application (including a remote-control tool's input hook) already
+    expects and handles correctly. Only characters the layout genuinely
+    can't produce (accented letters outside it, non-Latin scripts, emoji,
+    ...) fall back to the old Unicode-injection path.
+    """
     if not multiline:
         text = text.replace('\r', '').replace('\n', ' ')
-    inputs = []
+
+    if _type_text_ahk(text):
+        return len(text)
+
+    user32 = ctypes.windll.user32
+    user32.VkKeyScanW.restype = ctypes.c_short
+    user32.VkKeyScanW.argtypes = [ctypes.c_wchar]
+
+    def _key(vk, keyup=False):
+        flags = _KF_KEYUP if keyup else 0
+        return _INPUT(type=_INPUT_KBD, _=_INPUT_UNION(
+            ki=_KEYBDINPUT(wVk=vk, wScan=0, dwFlags=flags, time=0, dwExtraInfo=0)))
+
+    def _send(pair):
+        arr = (_INPUT * len(pair))(*pair)
+        n = user32.SendInput(len(pair), arr, ctypes.sizeof(_INPUT))
+        time.sleep(0.03)
+        return n
+
+    sent_total = 0
+    # Modifiers are held across a whole run of same-case/shifted characters
+    # (like a human typist holding Shift through a capitalized word)
+    # instead of tapping them per character — a real capital-letter run
+    # used to press+release Shift around every single letter, several
+    # events each; over a genuinely latency-bearing network hop (TeamViewer
+    # controlling a customer's machine, not a purely local keyboard) that
+    # much modifier traffic landing out of order is exactly the kind of
+    # thing that produces irregular results — sometimes fine, sometimes a
+    # duplicated or dropped letter, sometimes a whole word wrong — rather
+    # than a clean, repeatable failure. Fewer modifier transitions overall,
+    # plus a longer per-character delay (30ms, up from 12ms) to give the
+    # remote side real breathing room, both cut down that risk.
+    held_mods = set()
+
     for ch in text:
         if ch == '\r':
             continue
+
         if ch == '\n':
-            for flags in (0, _KF_KEYUP):
-                ki = _KEYBDINPUT(wVk=_VK_RETURN, wScan=0, dwFlags=flags, time=0, dwExtraInfo=0)
-                inputs.append(_INPUT(type=_INPUT_KBD, _=_INPUT_UNION(ki=ki)))
+            if held_mods:
+                sent_total += _send([_key(m, keyup=True) for m in held_mods])
+                held_mods.clear()
+            sent_total += _send([_key(_VK_RETURN), _key(_VK_RETURN, keyup=True)])
+            continue
+
+        code = ord(ch)
+        if code > 0xFFFF:
+            continue
+        vkscan = user32.VkKeyScanW(ch)
+        if vkscan != -1:
+            vk = vkscan & 0xFF
+            shift_state = (vkscan >> 8) & 0xFF
+            needed = set(m for bit, m in ((0x1, _VK_SHIFT), (0x2, _VK_CONTROL), (0x4, _VK_MENU))
+                         if shift_state & bit)
+            to_release = held_mods - needed
+            to_press   = needed - held_mods
+            pair = [_key(m, keyup=True) for m in to_release] + [_key(m) for m in to_press]
+            held_mods = needed
+            pair += [_key(vk), _key(vk, keyup=True)]
         else:
-            code = ord(ch)
-            if code > 0xFFFF:
-                continue
-            for flags in (_KF_UNICODE, _KF_UNICODE | _KF_KEYUP):
-                ki = _KEYBDINPUT(wVk=0, wScan=code, dwFlags=flags, time=0, dwExtraInfo=0)
-                inputs.append(_INPUT(type=_INPUT_KBD, _=_INPUT_UNION(ki=ki)))
-    if not inputs:
-        return 0
-    arr = (_INPUT * len(inputs))(*inputs)
-    sent = user32.SendInput(len(inputs), arr, ctypes.sizeof(_INPUT))
-    return sent
+            # Not reachable from the active layout — fall back to raw
+            # Unicode injection, same as before. Release any held
+            # modifiers first; they have nothing to do with this path.
+            if held_mods:
+                sent_total += _send([_key(m, keyup=True) for m in held_mods])
+                held_mods.clear()
+            pair = [
+                _INPUT(type=_INPUT_KBD, _=_INPUT_UNION(
+                    ki=_KEYBDINPUT(wVk=0, wScan=code, dwFlags=_KF_UNICODE, time=0, dwExtraInfo=0))),
+                _INPUT(type=_INPUT_KBD, _=_INPUT_UNION(
+                    ki=_KEYBDINPUT(wVk=0, wScan=code, dwFlags=_KF_UNICODE | _KF_KEYUP, time=0, dwExtraInfo=0))),
+            ]
+
+        sent_total += _send(pair)
+
+    if held_mods:
+        sent_total += _send([_key(m, keyup=True) for m in held_mods])
+
+    return sent_total
 
 _hk_thread_ref = None
 _hk_stop_evt   = threading.Event()
@@ -1028,14 +1019,14 @@ def _hk_thread_func(hotkeys):
                         try:
                             time.sleep(0.08)
                             if hk.get('source') == 'cmd' and hk.get('cmd'):
-                                cmd = hk['cmd']
-                                print(f'[HK] running cmd: {cmd[:80]}', flush=True)
-                                threading.Thread(
-                                    target=subprocess.run,
-                                    args=[cmd],
-                                    kwargs={'shell': True, 'capture_output': True},
-                                    daemon=True
-                                ).start()
+                                # CMD-snippet hotkeys used to run the command silently via
+                                # subprocess with output discarded — nothing was ever visible,
+                                # so it looked like the hotkey simply didn't work. Instead, type
+                                # the command's text into whatever window currently has focus
+                                # (same mechanism as a Type-text hotkey), so the technician sees
+                                # it land in their open CMD window and can run it themselves.
+                                sent = _type_text(hk['cmd'], multiline=hk.get('multiline', True))
+                                print(f'[HK] typed cmd snippet, SendInput sent {sent} events', flush=True)
                             else:
                                 sent = _type_text(hk.get('text') or '', multiline=hk.get('multiline', True))
                                 print(f'[HK] SendInput sent {sent} events', flush=True)
@@ -1065,6 +1056,13 @@ def _hk_thread_func(hotkeys):
 def start_hotkey_listener():
     global _hk_thread_ref, _hk_stop_evt
     stop_hotkey_listener()
+    # A global hotkey belongs to whichever process registers it first, so
+    # a dev copy opened before the exe would silently steal them for the
+    # exe's whole session. Off in dev unless explicitly asked for.
+    if IS_DEV and os.environ.get("ITERO_DEV_HOTKEYS") != "1":
+        print("[HK] Dev run - hotkeys left to the installed exe "
+              "(set ITERO_DEV_HOTKEYS=1 to test them here).", flush=True)
+        return
     try:
         hotkeys = json.loads(open(_HK_PATH, encoding='utf-8').read()) if os.path.exists(_HK_PATH) else []
     except Exception:
@@ -1080,6 +1078,18 @@ def stop_hotkey_listener():
     if _hk_thread_ref and _hk_thread_ref.is_alive():
         _hk_stop_evt.set()
         _hk_thread_ref.join(timeout=2.0)
+        if _hk_thread_ref.is_alive():
+            # The thread only checks the stop event between hotkey fires —
+            # a long multiline snippet typed via SendInput (30ms/char) can
+            # still be mid-flight well past 2s. Starting a new listener
+            # while this one still owns the RegisterHotKey registrations
+            # makes every hotkey in the new thread fail with
+            # ERROR_HOTKEY_ALREADY_REGISTERED (1409), so give it more room
+            # before giving up instead of silently discarding the reference.
+            print('[HK] Thread still alive after 2s, waiting up to 8s more before giving up…', flush=True)
+            _hk_thread_ref.join(timeout=8.0)
+            if _hk_thread_ref.is_alive():
+                print('[HK] Thread did not stop in time — new hotkeys may fail to register until it does.', flush=True)
     _hk_thread_ref = None
     # Give Win32 time to release hotkey handles before next RegisterHotKey call.
     time.sleep(0.15)
@@ -1202,8 +1212,9 @@ def _mat_dpapi_decrypt(enc_b64):
     return decrypted.decode("utf-8")
 
 _MAT_CFG_PATH     = os.path.join(os.environ.get("APPDATA", "C:\\Users"), "iTeroToolBox", "mat_config.json")
-_MAT_PROFILE_DIR  = os.path.join(os.environ.get("APPDATA", "C:\\Users"), "iTeroToolBox", "mat_profile")
+_MAT_PROFILE_DIR  = os.path.join(os.environ.get("APPDATA", "C:\\Users"), "iTeroToolBox", "mat_profile" + DEV_SUFFIX)
 _mat_driver = None  # kept alive between calls — same window/session reused
+_mat_driver_lock = threading.Lock()  # guards the check-then-launch below so two overlapping calls can't both launch a driver
 
 _SCANNER_PANEL_ID = "ctl00_body_tabsContainer_scannerTab"
 # aria-controls lives on the <li role="tab">, not the <a> inside it — the
@@ -1394,14 +1405,15 @@ def _mat_get_driver(show):
     always, so a manually-completed SSO login survives past this one call
     instead of being thrown away before its cookie is on disk."""
     global _mat_driver
-    if _mat_driver is not None:
-        try:
-            _ = _mat_driver.window_handles  # liveness check
-            return _mat_driver
-        except Exception:
-            _mat_driver = None
-    _mat_driver = _mat_launch_driver(show)
-    return _mat_driver
+    with _mat_driver_lock:
+        if _mat_driver is not None:
+            try:
+                _ = _mat_driver.window_handles  # liveness check
+                return _mat_driver
+            except Exception:
+                _mat_driver = None
+        _mat_driver = _mat_launch_driver(show)
+        return _mat_driver
 
 
 def _mat_close_if_headless():
@@ -1723,7 +1735,7 @@ def mat_logout():
 
 
 # ─────────────────────────────────────────────
-# SALESFORCE (SF) — TICKET CHECKER
+# SALESFORCE (SF)
 # ─────────────────────────────────────────────
 # Unlike MAT, this doesn't store credentials — the technician is already
 # logged into Salesforce via corporate SSO on this machine. We drive a
@@ -1732,10 +1744,12 @@ def mat_logout():
 # after that reuses the saved session cookies automatically.
 
 _SF_HOME_URL    = "https://aligntech.lightning.force.com/lightning/page/home"
-_SF_PROFILE_DIR = os.path.join(os.environ.get("APPDATA", "C:\\Users"), "iTeroToolBox", "sf_profile")
+_SF_PROFILE_DIR = os.path.join(os.environ.get("APPDATA", "C:\\Users"), "iTeroToolBox", "sf_profile" + DEV_SUFFIX)
 _SF_CFG_PATH    = os.path.join(os.environ.get("APPDATA", "C:\\Users"), "iTeroToolBox", "sf_config.json")
 _sf_driver      = None  # kept alive between calls — same window/session reused
+_sf_driver_lock = threading.Lock()  # guards the check-then-launch below so two overlapping calls can't both launch a driver
 _sf_mail_sent   = False  # set by sf_open_ticket's mail check, read back by sf_read_ticket
+_sf_mail_lock   = threading.Lock()  # guards _sf_mail_sent/_sf_mail_debug so an overlapping ticket flow can't tear or swap in the wrong ticket's result mid-read
 
 
 def sf_load_settings():
@@ -1759,82 +1773,102 @@ def sf_save_settings(show_browser=False):
         return err(f"Could not save: {e}")
 
 
+def _sf_drop_driver_if_connection_dead(exc):
+    """sf_read_ticket() and esc_report_sf_lookup() reuse the _sf_driver that
+    sf_open_ticket() already opened a moment earlier, instead of going
+    through _sf_get_driver()'s liveness check (window_handles) again — so
+    if the underlying msedgedriver.exe process dies in that gap (crash,
+    killed by AV, etc.), the read fails with a raw urllib3 "connection
+    refused" error and the dead reference stays cached in _sf_driver.
+    Without this, every call after that keeps hitting the exact same
+    connection-refused error forever, until the whole app is restarted.
+    Recognize that failure signature and drop the stale reference so the
+    *next* sf_open_ticket() call (which does go through _sf_get_driver())
+    launches a fresh browser instead of trying to reuse the dead one."""
+    global _sf_driver
+    msg = str(exc)
+    if any(s in msg for s in ("NewConnectionError", "Max retries exceeded",
+                               "WinError 10061", "Connection refused")):
+        _sf_driver = None
+
+
 def _sf_get_driver():
     global _sf_driver
-    if _sf_driver is not None:
+    with _sf_driver_lock:
+        if _sf_driver is not None:
+            try:
+                _ = _sf_driver.window_handles  # liveness check — throws if the window was closed
+                return _sf_driver
+            except Exception:
+                _sf_driver = None
+
+        from selenium import webdriver
+        from selenium.webdriver.edge.options import Options
+
+        show_browser = False
         try:
-            _ = _sf_driver.window_handles  # liveness check — throws if the window was closed
-            return _sf_driver
+            if os.path.exists(_SF_CFG_PATH):
+                with open(_SF_CFG_PATH, encoding="utf-8") as f:
+                    sf_cfg = json.load(f)
+                show_browser = bool(sf_cfg.get("show_browser", False))
+                # One-shot override left behind by sf_logout() — the freshly
+                # wiped profile needs a human to see the SSO login page once;
+                # every call after this one goes back to the normal
+                # show_browser setting.
+                if sf_cfg.get("force_visible_once"):
+                    show_browser = True
+                    sf_cfg["force_visible_once"] = False
+                    try:
+                        with open(_SF_CFG_PATH, "w", encoding="utf-8") as f:
+                            json.dump(sf_cfg, f)
+                    except Exception:
+                        pass
         except Exception:
-            _sf_driver = None
+            pass
 
-    from selenium import webdriver
-    from selenium.webdriver.edge.options import Options
+        os.makedirs(_SF_PROFILE_DIR, exist_ok=True)
 
-    show_browser = False
-    try:
-        if os.path.exists(_SF_CFG_PATH):
-            with open(_SF_CFG_PATH, encoding="utf-8") as f:
-                sf_cfg = json.load(f)
-            show_browser = bool(sf_cfg.get("show_browser", False))
-            # One-shot override left behind by sf_logout() — the freshly
-            # wiped profile needs a human to see the SSO login page once;
-            # every call after this one goes back to the normal
-            # show_browser setting.
-            if sf_cfg.get("force_visible_once"):
-                show_browser = True
-                sf_cfg["force_visible_once"] = False
-                try:
-                    with open(_SF_CFG_PATH, "w", encoding="utf-8") as f:
-                        json.dump(sf_cfg, f)
-                except Exception:
-                    pass
-    except Exception:
-        pass
+        # If a previous run of this profile was killed/crashed (very possible
+        # while we were debugging the --no-sandbox crash earlier), Chromium
+        # marks the profile as "exited abnormally" and wants to show a
+        # "Restore pages?" prompt on next launch. In headless mode that prompt
+        # can't render, so the browser just sits there as a blank, unresponsive
+        # window forever. Patch the profile's Preferences to say it exited
+        # cleanly so that prompt never triggers.
+        prefs_path = os.path.join(_SF_PROFILE_DIR, "Default", "Preferences")
+        try:
+            if os.path.exists(prefs_path):
+                with open(prefs_path, encoding="utf-8") as f:
+                    prefs = json.load(f)
+                prefs.setdefault("profile", {})["exit_type"] = "Normal"
+                prefs["profile"]["exited_cleanly"] = True
+                with open(prefs_path, "w", encoding="utf-8") as f:
+                    json.dump(prefs, f)
+        except Exception:
+            pass
 
-    os.makedirs(_SF_PROFILE_DIR, exist_ok=True)
+        opts = Options()
+        edge_binary = _find_edge_binary()
+        if edge_binary:
+            opts.binary_location = edge_binary
+        opts.add_argument(f"--user-data-dir={_SF_PROFILE_DIR}")
+        opts.add_argument("--profile-directory=Default")
+        if not show_browser:
+            opts.add_argument("--headless=new")
+        # The app runs elevated (admin) — Chromium's sandbox refuses to
+        # initialize under Administrator/SYSTEM without --no-sandbox, which
+        # crashes the browser instantly ("DevToolsActivePort file doesn't
+        # exist"). MAT's launcher already carries these same flags.
+        opts.add_argument("--no-sandbox")
+        opts.add_argument("--disable-dev-shm-usage")
+        opts.add_argument("--disable-gpu")
+        opts.add_argument("--no-first-run")
+        opts.add_argument("--disable-session-crashed-bubble")
+        opts.add_argument("--disable-infobars")
+        opts.add_experimental_option("excludeSwitches", ["enable-logging"])
 
-    # If a previous run of this profile was killed/crashed (very possible
-    # while we were debugging the --no-sandbox crash earlier), Chromium
-    # marks the profile as "exited abnormally" and wants to show a
-    # "Restore pages?" prompt on next launch. In headless mode that prompt
-    # can't render, so the browser just sits there as a blank, unresponsive
-    # window forever. Patch the profile's Preferences to say it exited
-    # cleanly so that prompt never triggers.
-    prefs_path = os.path.join(_SF_PROFILE_DIR, "Default", "Preferences")
-    try:
-        if os.path.exists(prefs_path):
-            with open(prefs_path, encoding="utf-8") as f:
-                prefs = json.load(f)
-            prefs.setdefault("profile", {})["exit_type"] = "Normal"
-            prefs["profile"]["exited_cleanly"] = True
-            with open(prefs_path, "w", encoding="utf-8") as f:
-                json.dump(prefs, f)
-    except Exception:
-        pass
-
-    opts = Options()
-    edge_binary = _find_edge_binary()
-    if edge_binary:
-        opts.binary_location = edge_binary
-    opts.add_argument(f"--user-data-dir={_SF_PROFILE_DIR}")
-    opts.add_argument("--profile-directory=Default")
-    if not show_browser:
-        opts.add_argument("--headless=new")
-    # The app runs elevated (admin) — Chromium's sandbox refuses to
-    # initialize under Administrator/SYSTEM without --no-sandbox, which
-    # crashes the browser instantly ("DevToolsActivePort file doesn't
-    # exist"). MAT's launcher already carries these same flags.
-    opts.add_argument("--no-sandbox")
-    opts.add_argument("--disable-dev-shm-usage")
-    opts.add_argument("--disable-gpu")
-    opts.add_argument("--no-first-run")
-    opts.add_argument("--disable-session-crashed-bubble")
-    opts.add_argument("--disable-infobars")
-    opts.add_experimental_option("excludeSwitches", ["enable-logging"])
-
-    _sf_driver = webdriver.Edge(options=opts)
-    return _sf_driver
+        _sf_driver = webdriver.Edge(options=opts)
+        return _sf_driver
 
 
 def sf_open_home():
@@ -1944,7 +1978,8 @@ def _sf_check_mail_sent(driver, ticket_number):
 
     global _sf_mail_debug
     dbg = {"stage": "start"}
-    _sf_mail_debug = dbg
+    with _sf_mail_lock:
+        _sf_mail_debug = dbg
 
     try:
         wait = WebDriverWait(driver, 10)
@@ -2008,7 +2043,10 @@ def _sf_check_mail_sent(driver, ticket_number):
         wanted_ticket = re.sub(r"\D", "", ticket_number or "")
         dbg["ticket_in_subject"] = ticket_m.group(1) if ticket_m else None
         dbg["wanted_ticket"] = wanted_ticket
-        if not (ticket_m and wanted_ticket) or ticket_m.group(1) != wanted_ticket:
+        # Compare numerically, not as strings — a leading zero on either
+        # side (Salesforce's rendering vs. what the agent typed) would
+        # otherwise fail an exact string match despite being the same ticket.
+        if not (ticket_m and wanted_ticket) or int(ticket_m.group(1)) != int(wanted_ticket):
             dbg["stage"] = "ticket_number_mismatch"
             return False
 
@@ -2173,7 +2211,9 @@ def sf_open_ticket(ticket_number=""):
         # a single field off it — click into "Send an Email" and check
         # whether a prior email for this ticket actually went out.
         global _sf_mail_sent
-        _sf_mail_sent = _sf_check_mail_sent(driver, ticket_number)
+        mail_sent = _sf_check_mail_sent(driver, ticket_number)
+        with _sf_mail_lock:
+            _sf_mail_sent = mail_sent
 
         return ok({"status_text": "opened"}, msg=f"Ticket {ticket_number} opened.")
 
@@ -2340,6 +2380,20 @@ function fieldValueByLabel(labelText) {
     return el ? deepText(el) : '';
 }
 
+// Tries each label in order, returns the first one that actually finds a
+// value — used where the exact field-label attribute text isn't known
+// for certain (e.g. the Closed Date field's label wasn't confirmed
+// against a live case, only "Date/Time Opened" was) so a couple of
+// reasonable candidates are tried instead of hardcoding a guess that
+// might not match this org's actual label.
+function fieldValueByLabelAny(labels) {
+    for (var i = 0; i < labels.length; i++) {
+        var v = fieldValueByLabel(labels[i]);
+        if (v) return v;
+    }
+    return '';
+}
+
 // deepText() walks child TEXT_NODEs, which doesn't reflect a live-edited
 // <textarea>'s current text (that lives in .value, not as child text
 // nodes) — needed for fields like "Solution Provided" that render as an
@@ -2369,6 +2423,50 @@ function addressValue(targetName) {
     if (lines.length) {
         var parts = lines.map(function(l) { return (l.textContent || '').trim(); }).filter(Boolean);
         if (parts.length) return parts.join(', ');
+    }
+    return deepText(el);
+}
+
+// Fallback for fields whose host doesn't carry a field-label attribute:
+// match the visible <span class="test-id__field-label">Priority</span>,
+// climb to its .test-id__output-root wrapper, and resolve the value from
+// there (findValueElementIn already handles slotted/light-DOM values).
+function findValueElementBySpanLabel(labelText) {
+    var want = labelText.toLowerCase();
+    var spans = deepQueryAll('span.test-id__field-label').filter(function(s) {
+        return deepText(s).toLowerCase() === want;
+    });
+    for (var i = 0; i < spans.length; i++) {
+        var node = spans[i];
+        for (var depth = 0; depth < 6 && node; depth++) {
+            if (node.classList && node.classList.contains('test-id__output-root')) break;
+            node = realParent(node);
+        }
+        if (!node) continue;
+        var found = findValueElementIn([node]);
+        if (found) return found;
+    }
+    return null;
+}
+
+function findAnyByLabel(labelText) {
+    return findValueElementByLabel(labelText) || findValueElementBySpanLabel(labelText);
+}
+
+function textByLabel(labelText) {
+    var el = findAnyByLabel(labelText);
+    return el ? deepText(el) : '';
+}
+
+// Lookup fields (User, Account...) render the name inside a link next to
+// assistive "Preview" text — read just the link so that doesn't tag along.
+function lookupByLabel(labelText) {
+    var el = findAnyByLabel(labelText);
+    if (!el) return '';
+    var links = deepQueryAll('a', el);
+    for (var i = 0; i < links.length; i++) {
+        var t = deepText(links[i]);
+        if (t) return t;
     }
     return deepText(el);
 }
@@ -2406,6 +2504,15 @@ return {
     order_status: fieldValueByLabel("Order Status"),
     sap_so: fieldValueByLabel("Sales Order(iTero/Webstore/Event/Cntrct)"),
     solution_provided: fieldValueByLabelTextarea("Solution Provided"),
+    // Average Resolution Time (business hours) for the Escalations Report
+    // — computed in Python from these two raw strings, see
+    // _business_hours_between() in esc_report_sf_lookup.
+    date_opened: fieldValueByLabel("Date/Time Opened") || textByLabel("Date/Time Opened"),
+    date_closed: fieldValueByLabelAny(["Date/Time Closed", "Closed Date", "Date Closed"])
+                 || textByLabel("Date/Time Closed"),
+    // Excel-only (Escalations Report's Ticket Details section).
+    priority: textByLabel("Priority") || fieldValue("sfdc:RecordField.Case.Priority"),
+    internal_requestor: lookupByLabel("Internal Requestor"),
     // Escalations Report's Model column falls back to this editable field
     // (name="Serial_Number__c") when Asset doesn't carry a scanner S/N —
     // it's a plain <input>, not a field-label-wrapped output field, so
@@ -2487,7 +2594,9 @@ def sf_read_ticket():
                 break
             time.sleep(1.0 + attempt * 0.5)
     except Exception as e:
-        return err(f"Error reading ticket: {e}")
+        _sf_drop_driver_if_connection_dead(e)
+        return err(f"Lost the Salesforce browser session (it may have crashed). "
+                   f"Try again — it will reopen automatically. Details: {e}")
 
     mat_id             = (data.get("mat_id") or "").strip()
     address            = (data.get("address") or "").strip()
@@ -2528,11 +2637,12 @@ def sf_read_ticket():
         # entirely when blank instead of displaying a placeholder.
         "order_status":       order_status,
         "sap_so":             sap_so,
-        "mail_sent":          _sf_mail_sent,
     }
 
-    if not _sf_mail_sent:
-        result["mail_debug"] = _sf_mail_debug
+    with _sf_mail_lock:
+        result["mail_sent"] = _sf_mail_sent
+        if not _sf_mail_sent:
+            result["mail_debug"] = _sf_mail_debug
 
     if not mat_id:
         try:
@@ -2575,12 +2685,18 @@ _ESC_REPORT_SOLUTION_TEMPLATES = [
     "CTL",
     "Workaround",
     "Added to Jira",
+    "Resolved on Jira",
     "Scanner Updated",
     "Reinstallation",
     "EFRA",
     "Clean Install",
     "FTI Reinstallation",
+    "Information Shared with the office",
+    "Information Shared with IL",
+    "Report Done",
     "No Escalations scope",
+    "Case already handled",
+    "Inquiry/Question answered",
 ]
 
 
@@ -2601,20 +2717,77 @@ def _esc_report_match_solution_template(solution_text):
     haystack = _esc_report_normalize(solution_text)
     if not haystack:
         return None
-    best_pos, best_template = None, None
+    best_pos, best_len, best_template = None, 0, None
     for template in _ESC_REPORT_SOLUTION_TEMPLATES:
-        pos = haystack.find(_esc_report_normalize(template))
-        if pos != -1 and (best_pos is None or pos < best_pos):
-            best_pos, best_template = pos, template
+        norm = _esc_report_normalize(template)
+        pos = haystack.find(norm)
+        if pos == -1:
+            continue
+        # Earlier position wins; on a tie (e.g. "Part Replacement – PPC"
+        # and "Part Replacement – PPC & Wand" both matching at position 0)
+        # prefer the longer, more specific template instead of whichever
+        # happens to come first in the list.
+        if best_pos is None or pos < best_pos or (pos == best_pos and len(norm) > best_len):
+            best_pos, best_len, best_template = pos, len(norm), template
     return best_template
 
 
+# Salesforce renders "Date/Time Opened"/"Closed Date" as something like
+# "9/16/2026, 11:48 AM" under the org's own locale — a handful of the
+# most common variants (12h with/without a leading zero on the hour, 24h)
+# are tried in order rather than assuming exactly one format.
+_SF_DATETIME_FORMATS = (
+    "%m/%d/%Y, %I:%M %p",
+    "%m/%d/%Y %I:%M %p",
+    "%m/%d/%Y, %H:%M",
+    "%m/%d/%Y %H:%M",
+)
+
+_BIZ_HOUR_START = 8   # 8 AM
+_BIZ_HOUR_END   = 17  # 5 PM
+
+
+def _parse_sf_datetime(text):
+    text = (text or "").strip()
+    if not text:
+        return None
+    for fmt in _SF_DATETIME_FORMATS:
+        try:
+            return datetime.strptime(text, fmt)
+        except ValueError:
+            continue
+    return None
+
+
+def _business_hours_between(start, end):
+    """Hours elapsed between two datetimes, counting only Mon-Fri, 8 AM-5
+    PM — walks day by day between start and end, summing however much of
+    each day's business window actually falls inside [start, end], and
+    skipping weekends outright. Used for the Escalations Report's Average
+    Resolution Time figure, since a ticket sitting untouched over a
+    weekend or overnight shouldn't count as fast as it would clocking
+    the same wall-clock hours during business hours.
+    """
+    if not start or not end or end <= start:
+        return 0.0
+    total = timedelta()
+    day = start.date()
+    while day <= end.date():
+        if day.weekday() < 5:  # Monday=0 .. Friday=4
+            day_start = datetime.combine(day, dt_time(_BIZ_HOUR_START, 0))
+            day_end   = datetime.combine(day, dt_time(_BIZ_HOUR_END, 0))
+            window_start = max(day_start, start)
+            window_end   = min(day_end, end)
+            if window_end > window_start:
+                total += window_end - window_start
+        day += timedelta(days=1)
+    return round(total.total_seconds() / 3600.0, 2)
+
+
 def esc_report_sf_lookup(ticket_number, close_after=True):
-    """Escalations Report tab's lupa button — a narrower version of the
-    Ticket Checker flow. Opens the ticket itself (unlike sf_read_ticket,
-    which needs it already open) and pulls only Categorization
-    (Ticket/Issue/Sub-Issue Type, same fields Ticket Checker already
-    shows) and Solution Provided.
+    """Escalations Report tab's lupa button. Opens the ticket itself (unlike
+    sf_read_ticket, which needs it already open) and pulls only
+    Categorization (Ticket/Issue/Sub-Issue Type) and Solution Provided.
 
     close_after=False lets Find All keep reusing the same browser across
     a whole batch instead of quitting and relaunching Edge once per
@@ -2632,7 +2805,7 @@ def esc_report_sf_lookup(ticket_number, close_after=True):
 
     if open_data.get("status") != "ok" or (open_data.get("data") or {}).get("status_text") != "opened":
         # Bubble up login_required / no_case_match / error as-is so the
-        # frontend can show the same messaging Ticket Checker already does.
+        # frontend can show the same messaging sf_open_ticket already uses.
         return json.dumps(open_data)
 
     global _sf_driver
@@ -2648,7 +2821,9 @@ def esc_report_sf_lookup(ticket_number, close_after=True):
                 break
             time.sleep(1.0 + attempt * 0.5)
     except Exception as e:
-        return err(f"Error reading ticket: {e}")
+        _sf_drop_driver_if_connection_dead(e)
+        return err(f"Lost the Salesforce browser session (it may have crashed). "
+                   f"Try again — it will reopen automatically. Details: {e}")
 
     ticket_type    = (data.get("ticket_type") or "").strip()
     issue_type     = (data.get("issue_type") or "").strip()
@@ -2668,8 +2843,7 @@ def esc_report_sf_lookup(ticket_number, close_after=True):
     solution = matched or solution_raw
 
     # Model comes from whichever of Asset / Serial_Number__c actually
-    # holds a recognizable scanner S/N — Asset first (same field/pattern
-    # Ticket Checker already trusts for its own S/N check), Serial_Number__c
+    # holds a recognizable scanner S/N — Asset first, Serial_Number__c
     # as the fallback for tickets where Asset wasn't populated. The
     # frontend turns this raw S/N into an actual model name (it already
     # owns the prefix table); neither found here means no scanner at all,
@@ -2688,6 +2862,21 @@ def esc_report_sf_lookup(ticket_number, close_after=True):
     # special approval — flagged plainly as its own column.
     csat = "YES" if sub_issue_type.lower() == "customer satisfaction" else "NO"
 
+    # Average Resolution Time (business hours) — Mon-Fri 8 AM-5 PM only,
+    # so a ticket sitting untouched over a weekend/overnight isn't counted
+    # as if it were being actively worked that whole time. Silently 0 (not
+    # an error) when either date is missing or fails to parse — a ticket
+    # missing this shouldn't block the rest of the lookup from succeeding.
+    date_opened = _parse_sf_datetime(data.get("date_opened"))
+    date_closed = _parse_sf_datetime(data.get("date_closed"))
+    resolution_business_hours = _business_hours_between(date_opened, date_closed)
+
+    # Calendar days from opened to closed (weekends included, unlike the
+    # business-hours figure above) — blank while still open or unreadable.
+    days_open = ""
+    if date_opened and date_closed:
+        days_open = (date_closed.date() - date_opened.date()).days
+
     if close_after:
         _sf_close_if_headless()
     return ok({
@@ -2701,6 +2890,12 @@ def esc_report_sf_lookup(ticket_number, close_after=True):
         "solution": solution or "Empty",
         "scanner_sn": scanner_sn,
         "csat": csat,
+        "resolution_business_hours": resolution_business_hours,
+        "priority": (data.get("priority") or "").strip(),
+        "internal_requestor": (data.get("internal_requestor") or "").strip(),
+        "date_opened": (data.get("date_opened") or "").strip(),
+        "date_closed": (data.get("date_closed") or "").strip(),
+        "days_open": days_open,
     })
 
 
