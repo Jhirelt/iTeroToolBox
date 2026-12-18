@@ -1,0 +1,764 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>iTero Hotkeys</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=DM+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+--bg:#0d0f12;--bg2:#13161b;--bg3:#191d24;--bg4:#1f242d;
+--border:#252b36;--border2:#2e3848;
+--text:#edf1f7;--text2:#9ab2c8;--text3:#60788e;
+--blue:#5fa8e8;--blue-bg:#111d2e;
+--green:#4ab87e;--green-bg:#0d1f17;
+--amber:#e09b3a;--amber-bg:#1f1608;
+--red:#d95a4a;--red-bg:#1e0f0d;
+--mono:'IBM Plex Mono',monospace;--sans:'DM Sans',sans-serif;
+--r:6px;
+--ease-out:cubic-bezier(.4,0,.2,1);
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0;overflow:hidden;background:var(--bg);font-family:var(--sans);color:var(--text);font-size:13px;font-weight:500;-webkit-font-smoothing:antialiased}
+::-webkit-scrollbar{width:4px;height:4px}::-webkit-scrollbar-track{background:transparent}::-webkit-scrollbar-thumb{background:var(--border2);border-radius:3px}
+
+#app{display:flex;flex-direction:column;height:100%}
+
+.titlebar{background:#080b10;border-bottom:1px solid var(--border);display:flex;align-items:center;padding:0 0 0 10px;height:32px;gap:7px;user-select:none;-webkit-app-region:drag;flex-shrink:0}
+.win-btn{-webkit-app-region:no-drag;width:26px;align-self:stretch;border:none;background:transparent;color:var(--text3);font-size:12px;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:background .12s,color .12s;flex-shrink:0;padding:0}
+.win-btn:hover{background:rgba(255,255,255,.12);color:var(--text)}
+.win-btn-close:hover{background:#c42b1c !important;color:#fff !important}
+
+.tabs{display:flex;flex-shrink:0;border-bottom:1px solid var(--border);background:var(--bg2)}
+.tab-btn{flex:1;padding:8px 0;background:none;border:none;color:var(--text3);font-size:12px;font-weight:600;font-family:var(--sans);cursor:pointer;border-bottom:2px solid transparent}
+.tab-btn.active{color:var(--text);border-bottom-color:var(--blue)}
+.tab-btn:hover:not(.active){color:var(--text2)}
+
+.content{flex:1;overflow-y:auto;padding:10px}
+.panel2{display:none}
+.panel2.active{display:block}
+
+.iinput{background:var(--bg3);border:1px solid var(--border);border-radius:var(--r);padding:5px 8px;font-size:12px;line-height:1.3;color:var(--text);font-family:var(--sans);outline:none;transition:border-color .18s var(--ease-out);width:100%}
+.iinput::placeholder{color:var(--text3)}
+.iinput:focus{border-color:var(--blue)}
+select.iinput{width:100%}
+
+.btn-sm{font-size:12px;font-weight:500;padding:5px 9px;border-radius:var(--r);border:1px solid var(--border2);background:transparent;color:var(--text2);cursor:pointer;font-family:var(--sans);transition:all .16s var(--ease-out);white-space:nowrap}
+.btn-sm:hover{background:var(--bg4);color:var(--text)}
+.btn-sm.p{border-color:var(--blue);color:var(--blue);background:var(--blue-bg)}
+.btn-sm.p:hover{background:var(--blue);color:#fff}
+.btn-sm.r{border-color:var(--red);color:var(--red)}
+.btn-sm.r:hover{background:var(--red);color:#fff}
+
+.snip-row{background:var(--bg3);border:1px solid var(--border);border-radius:var(--r);padding:7px 9px;display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+.snip-code{font-family:var(--mono);font-size:11px;font-weight:500;color:var(--text);flex:1;min-width:80px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.snip-tag{font-size:9px;padding:2px 6px;border-radius:var(--r);font-family:var(--mono);border:1px solid;white-space:nowrap}
+.snip-section-hdr{font-size:11px;font-weight:600;color:var(--text2);padding:6px 0 3px;border-bottom:1px solid var(--border);margin-bottom:3px;user-select:none}
+.snip-fav-btn{background:none;border:none;cursor:pointer;font-size:13px;padding:0 4px;flex-shrink:0}
+
+.hk-switch{position:relative;display:inline-block;width:30px;height:16px;flex-shrink:0}
+.hk-switch input{opacity:0;width:0;height:0;position:absolute}
+.hk-switch .hk-slider{position:absolute;inset:0;background:var(--bg4);border:1px solid var(--border2);border-radius:16px;cursor:pointer;transition:background .15s}
+.hk-switch .hk-slider:before{content:'';position:absolute;width:12px;height:12px;left:1px;top:1px;background:var(--text3);border-radius:50%;transition:transform .15s,background .15s}
+.hk-switch input:checked+.hk-slider{background:var(--blue);border-color:var(--blue)}
+.hk-switch input:checked+.hk-slider:before{transform:translateX(14px);background:#fff}
+
+.hk-seg{display:inline-flex;border:1px solid var(--border);border-radius:var(--r);overflow:hidden;flex-shrink:0}
+.hk-seg-opt{background:var(--bg3);border:none;color:var(--text3);font-size:10px;padding:5px 8px;cursor:pointer;transition:all .12s;font-family:var(--sans);white-space:nowrap}
+.hk-seg-opt+.hk-seg-opt{border-left:1px solid var(--border)}
+.hk-seg-opt.active{background:var(--blue);color:#fff}
+.hk-seg-opt:hover:not(.active){background:var(--bg4);color:var(--text)}
+
+/* PowerToys-style "press keys" combo capture box */
+.hk-combo-box{display:flex;align-items:center;justify-content:center;gap:6px;width:100%;height:36px;background:var(--bg3);border:1px dashed var(--border2);border-radius:var(--r);color:var(--text3);font-family:var(--mono);font-size:12px;cursor:pointer;user-select:none;text-align:center}
+.hk-combo-box:hover{border-color:var(--text3)}
+.hk-combo-box.recording{border-color:var(--blue);border-style:solid;color:var(--blue);background:var(--blue-bg)}
+.hk-combo-box.filled{border-style:solid;border-color:var(--border2);color:var(--text);font-weight:600}
+
+.cmd-panel{background:#080b10;border-top:1px solid var(--border);height:130px;display:flex;flex-direction:column;flex-shrink:0}
+.cmd-hd{display:flex;align-items:center;gap:8px;padding:5px 9px;border-bottom:1px solid var(--border);flex-shrink:0}
+.cmd-title-txt{font-family:var(--mono);font-size:10px;color:var(--text3)}
+.cmd-out{flex:1;overflow-y:auto;padding:6px 9px;font-family:var(--mono);font-size:11px;font-weight:500;line-height:1.6;user-select:text}
+.cl{color:#7ee787}.cl.dim{color:#484f58}.cl.err{color:var(--red)}.cl.info{color:#58a6ff}
+</style>
+</head>
+<body>
+<div id="app">
+
+  <div class="titlebar">
+    <svg width="9" height="9" viewBox="0 0 10 10" fill="none" style="flex-shrink:0"><rect width="10" height="10" rx="2" fill="#00c8c8"/></svg>
+    <span style="font-family:'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;color:#ffffff;letter-spacing:-0.2px;line-height:1"><span style="font-weight:300">i</span><span style="font-weight:700">Tero</span> <span style="color:var(--text3);font-weight:500">Hotkeys</span></span>
+    <div style="flex:1"></div>
+    <div style="-webkit-app-region:no-drag;display:flex;align-items:center;flex-shrink:0">
+      <button class="win-btn" onclick="if(window.pywebview)pywebview.api.win_tray()" title="Send to tray — hotkeys keep working in the background">
+        <svg width="12" height="12" viewBox="0 0 13 13" fill="none"><path d="M6.5 1.3v6.4M4.1 5.4L6.5 7.8L8.9 5.4" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"/><rect x="1.5" y="9.6" width="10" height="2" rx="0.6" stroke="currentColor" stroke-width="1.1"/></svg>
+      </button>
+      <button class="win-btn" onclick="if(window.pywebview)pywebview.api.win_minimize()" title="Minimize">&#x2212;</button>
+      <button class="win-btn win-btn-close" onclick="if(window.pywebview)pywebview.api.win_close()" title="Close">&#x2715;</button>
+    </div>
+  </div>
+
+  <div class="tabs">
+    <button class="tab-btn active" id="tab-snippets-btn" onclick="switchTab('snippets')">CMD Snippets</button>
+    <button class="tab-btn" id="tab-hotkeys-btn" onclick="switchTab('hotkeys')">Hotkeys</button>
+  </div>
+
+  <div class="content">
+
+    <!-- ══════════════ CMD SNIPPETS ══════════════ -->
+    <div class="panel2 active" id="tab-snippets">
+      <div style="display:flex;gap:6px;margin-bottom:8px">
+        <input id="snip-search" class="iinput" placeholder="Search snippets..." style="flex:1" oninput="snipRender()">
+        <button class="btn-sm" onclick="snipRender()">&#8634;</button>
+      </div>
+      <div id="snip-body" style="display:flex;flex-direction:column;gap:4px;margin-bottom:12px"></div>
+      <div style="border-top:1px solid var(--border);padding-top:8px">
+        <div style="font-size:11px;font-weight:600;color:var(--text3);margin-bottom:6px">Add custom snippet</div>
+        <div style="display:flex;flex-direction:column;gap:5px">
+          <input id="snip-add-label" class="iinput" placeholder="Label / name">
+          <textarea id="snip-add-cmd" class="iinput" placeholder="Command or script" style="min-height:48px;resize:vertical;font-family:var(--mono)"></textarea>
+          <button class="btn-sm p" onclick="snipAddCustom()" style="align-self:flex-start">Add snippet</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ══════════════ HOTKEYS ══════════════ -->
+    <div class="panel2" id="tab-hotkeys">
+      <div style="font-size:11px;color:var(--text3);margin-bottom:8px">
+        Hotkeys type text or run a CMD snippet when triggered outside this app — even while it's minimized to the tray.
+      </div>
+
+      <div id="hk-list" style="display:flex;flex-direction:column;gap:5px;margin-bottom:12px"></div>
+      <button class="btn-sm p" onclick="hkOpenForm()" id="hk-add-btn">+ Add hotkey</button>
+
+      <div id="hk-form" style="display:none;border:1px solid var(--border);border-radius:var(--r);padding:9px;margin-top:8px;background:var(--bg3)">
+        <input type="hidden" id="hk-f-idx" value="-1">
+        <input type="hidden" id="hk-f-key" value="">
+        <input type="hidden" id="hk-f-mods" value="[]">
+
+        <div style="font-size:10px;color:var(--text3);margin-bottom:4px">Combination</div>
+        <div id="hk-combo-box" class="hk-combo-box" onclick="hkStartRecording()" tabindex="0">Click, then press keys&#8230;</div>
+        <div id="hk-combo-err" style="display:none;color:var(--red);font-size:10px;margin-top:4px"></div>
+
+        <input id="hk-f-label" class="iinput" placeholder="Label, e.g. Open greeting" style="margin-top:8px">
+        <div id="hk-f-label-hint" style="display:none;font-size:10px;color:var(--text3);margin:3px 0 0 2px">Label follows the selected snippet's name.</div>
+
+        <div style="display:flex;align-items:center;gap:6px;margin:8px 0 6px">
+          <div class="hk-seg" id="hk-src-seg">
+            <button type="button" class="hk-seg-opt active" data-src="text" onclick="hkSetSource('text')">Type text</button>
+            <button type="button" class="hk-seg-opt" data-src="cmd" onclick="hkSetSource('cmd')">CMD Snippet</button>
+          </div>
+        </div>
+
+        <div id="hk-src-text-wrap">
+          <textarea id="hk-f-text" class="iinput" placeholder="Text that will be typed..." style="min-height:44px;resize:vertical;font-family:var(--mono)"></textarea>
+          <label style="display:flex;align-items:center;gap:5px;margin-top:4px;font-size:10px;color:var(--text3);cursor:pointer">
+            <input type="checkbox" id="hk-f-multiline"> Line breaks type as Enter
+          </label>
+        </div>
+        <div id="hk-src-snip-wrap" style="display:none">
+          <select id="hk-f-snip-sel" class="iinput" onchange="_hkSyncLabelFromSnip()"></select>
+        </div>
+
+        <div id="hk-form-err" style="display:none;color:var(--red);font-size:11px;margin-top:6px"></div>
+
+        <div style="display:flex;gap:6px;margin-top:8px">
+          <button class="btn-sm p" onclick="hkSaveForm()">Save</button>
+          <button class="btn-sm" onclick="hkCloseForm()">Cancel</button>
+          <button class="btn-sm" onclick="hkTestType()" style="margin-left:auto">Test</button>
+        </div>
+      </div>
+
+      <div style="margin-top:12px;border-top:1px solid var(--border);padding-top:8px">
+        <div id="hk-status-line" style="font-size:11px;color:var(--text3)"></div>
+      </div>
+    </div>
+
+  </div>
+
+  <div class="cmd-panel">
+    <div class="cmd-hd">
+      <span class="cmd-title-txt">Output</span>
+      <div style="display:flex;gap:5px;margin-left:auto">
+        <button class="btn-sm" onclick="copyAllCmd()" style="font-size:9px;padding:2px 7px">Copy all</button>
+        <button class="btn-sm" onclick="clearCmd()" style="font-size:9px;padding:2px 7px">Clear</button>
+      </div>
+    </div>
+    <div class="cmd-out" id="cmd-out"><div class="cl dim">Ready.</div></div>
+  </div>
+
+</div>
+
+<script>
+// ── Tabs ──────────────────────────────────────────────
+function switchTab(tab) {
+  ['snippets', 'hotkeys'].forEach(function(t) {
+    var btn   = document.getElementById('tab-' + t + '-btn');
+    var panel = document.getElementById('tab-' + t);
+    if (btn)   btn.classList.toggle('active', t === tab);
+    if (panel) panel.classList.toggle('active', t === tab);
+  });
+}
+
+// ── Python API helpers ──────────────────────────────────
+function waitForPywebview(timeout) {
+  timeout = timeout || 5000;
+  return new Promise(function(resolve, reject) {
+    if (window.pywebview && window.pywebview.api) { resolve(); return; }
+    var start = Date.now();
+    var check = setInterval(function() {
+      if (window.pywebview && window.pywebview.api) {
+        clearInterval(check); resolve();
+      } else if (Date.now() - start > timeout) {
+        clearInterval(check); reject(new Error('pywebview not ready'));
+      }
+    }, 100);
+  });
+}
+
+async function pyApi(method) {
+  var args = Array.prototype.slice.call(arguments, 1);
+  try {
+    await waitForPywebview();
+    var raw = await window.pywebview.api[method].apply(window.pywebview.api, args);
+    if (!raw) return null;
+    return JSON.parse(raw);
+  } catch (e) {
+    appendCmd('err', '[API error: ' + method + '] ' + e.message);
+    return null;
+  }
+}
+
+// ── Output terminal ──────────────────────────────────────
+function appendCmd(type, text) {
+  var out = document.getElementById('cmd-out');
+  if (!out) return;
+  var d = document.createElement('div');
+  d.className = 'cl' + (type ? ' ' + type : '');
+  d.textContent = text;
+  out.appendChild(d);
+  out.scrollTop = out.scrollHeight;
+}
+
+function copyAllCmd() {
+  var out = document.getElementById('cmd-out');
+  var text = out.innerText || out.textContent;
+  if (navigator.clipboard) navigator.clipboard.writeText(text).then(function() { appendCmd('dim', '[Output copied to clipboard]'); });
+}
+
+function clearCmd() {
+  var out = document.getElementById('cmd-out');
+  out.innerHTML = '<div class="cl dim">Cleared — ' + new Date().toLocaleTimeString() + '</div>';
+}
+
+function copyText(txt) {
+  if (navigator.clipboard) navigator.clipboard.writeText(txt);
+}
+
+async function runCmd(cmd, logMsg) {
+  appendCmd('', '> ' + cmd);
+  try {
+    await waitForPywebview();
+    var raw = await window.pywebview.api.run_cmd(cmd);
+    var res = JSON.parse(raw);
+    var output = (res.data || res.msg || '').trim();
+    if (!output) { appendCmd('dim', '  [no output]'); return; }
+    var lines = output.split('\n');
+    var maxLines = 80;
+    lines.slice(0, maxLines).forEach(function(l) {
+      if (l.trim()) appendCmd(res.status === 'error' ? 'err' : '', l.trimEnd());
+    });
+    if (lines.length > maxLines) {
+      appendCmd('dim', '  ... [' + (lines.length - maxLines) + ' more lines truncated]');
+    }
+  } catch (e) {
+    appendCmd('err', '  [Error: ' + e.message + ']');
+  }
+}
+
+// ═══════════════════════════════════════════════════
+// CMD SNIPPETS — same built-in list as the main app
+// ═══════════════════════════════════════════════════
+
+var SNIP_BUILT_IN = [
+  { id:'n1', cat:'networking', risk:'safe',    label:'ipconfig /all',           cmd:'ipconfig /all' },
+  { id:'n2', cat:'networking', risk:'safe',    label:'ping 8.8.8.8',            cmd:'ping 8.8.8.8 -n 4' },
+  { id:'n3', cat:'networking', risk:'safe',    label:'WiFi interfaces',          cmd:'netsh wlan show interfaces' },
+  { id:'n4', cat:'networking', risk:'safe',    label:'WiFi networks nearby',     cmd:'netsh wlan show networks' },
+  { id:'n5', cat:'networking', risk:'safe',    label:'Flush DNS',                cmd:'ipconfig /flushdns' },
+  { id:'n6', cat:'networking', risk:'caution', label:'Disable IPv6',             cmd:'netsh int ipv6 set state disabled' },
+  { id:'n7', cat:'networking', risk:'caution', label:'WLAN report (auto-opens)', cmd:'powershell Start-Process cmd -Verb runAs -ArgumentList \'/k \\"netsh wlan show wlanreport & timeout /t 2 & explorer /select,C:\\ProgramData\\Microsoft\\Windows\\WlanReport\\wlan-report-latest.html\\"\'' },
+  { id:'e1', cat:'eventviewer', risk:'safe',   label:'Event 41 — Kernel-Power (unexpected shutdown)', cmd:'wevtutil qe System /q:"*[System[Provider[@Name=\'Microsoft-Windows-Kernel-Power\'] and (EventID=41)]]" /f:text /c:20 > "%temp%\\k41.txt" & (for %A in ("%temp%\\k41.txt") do if %~zA==0 (echo No events found) else (type "%temp%\\k41.txt")) & del "%temp%\\k41.txt"' },
+  { id:'e2', cat:'eventviewer', risk:'safe',   label:'Event 12 — OS Boot (Kernel-General)',           cmd:'wevtutil qe System /q:"*[System[Provider[@Name=\'Microsoft-Windows-Kernel-General\'] and (EventID=12)]]" /f:text /c:20 > "%temp%\\k12.txt" & (for %A in ("%temp%\\k12.txt") do if %~zA==0 (echo No events found) else (type "%temp%\\k12.txt")) & del "%temp%\\k12.txt"' },
+  { id:'e3', cat:'eventviewer', risk:'safe',   label:'Event 105 — Power Transition (AC/battery)',    cmd:'wevtutil qe System /q:"*[System[Provider[@Name=\'Microsoft-Windows-Kernel-Power\'] and (EventID=105)]]" /f:text /c:20 > "%temp%\\k105.txt" & (for %A in ("%temp%\\k105.txt") do if %~zA==0 (echo No events found) else (type "%temp%\\k105.txt")) & del "%temp%\\k105.txt"' },
+  { id:'b1', cat:'battery', risk:'safe',       label:'Battery report (auto-opens)', cmd:'schtasks /create /tn "TempCmd" /tr "cmd.exe /k powercfg /batteryreport /output C:\\Users\\iTero\\Downloads\\battery-report.html & timeout /t 2 & explorer /select,C:\\Users\\iTero\\Downloads\\battery-report.html" /sc once /st 00:00 /ru iTero /it /f & schtasks /run /tn "TempCmd" & schtasks /delete /tn "TempCmd" /f' },
+  { id:'b2', cat:'battery', risk:'safe',       label:'Power efficiency report',  cmd:'powercfg /energy /output "C:\\Users\\iTero\\Documents\\energy-report.html"' },
+  { id:'r1', cat:'registry', risk:'safe',      label:'Query Cadent registry',    cmd:'reg query "HKLM\\SOFTWARE\\Cadent" /s' },
+  { id:'r2', cat:'registry', risk:'safe',      label:'Query iTero key',          cmd:'reg query "HKLM\\SOFTWARE\\iTero" /s' },
+  { id:'s1', cat:'services', risk:'safe',      label:'Check Transfer Service',   cmd:'sc query ITeroTransferService' },
+  { id:'s2', cat:'services', risk:'caution',   label:'Stop winlogbeat+filebeat', cmd:'sc stop winlogbeat & sc stop filebeat' },
+  { id:'y1', cat:'system', risk:'safe',        label:'OS info (winver)',          cmd:'winver' },
+  { id:'y2', cat:'system', risk:'safe',        label:'Disk usage (C:)',           cmd:'wmic logicaldisk where "DeviceID=\'C:\'" get Size,FreeSpace' },
+  { id:'y3', cat:'system', risk:'admin',       label:'Install SLFDD driver',     cmd:'pnputil /add-driver "C:\\Program Files\\Cadent\\SLFDD\\Driver Installer\\cyusb3.inf" /install' },
+];
+
+function snipGetFavs() {
+  try { return JSON.parse(localStorage.getItem('snip_favs') || '[]'); } catch (e) { return []; }
+}
+function snipSetFav(id, on) {
+  var favs = snipGetFavs();
+  favs = favs.filter(function(f) { return f !== id; });
+  if (on) favs.push(id);
+  localStorage.setItem('snip_favs', JSON.stringify(favs));
+}
+function snipIsFav(id) { return snipGetFavs().indexOf(id) >= 0; }
+
+function snipGetCustom() {
+  try { return JSON.parse(localStorage.getItem('snip_custom') || '[]'); } catch (e) { return []; }
+}
+function snipSaveCustom(arr) { localStorage.setItem('snip_custom', JSON.stringify(arr)); }
+
+function snipRender() {
+  var el = document.getElementById('snip-body');
+  if (!el) return;
+  var favIds  = snipGetFavs();
+  var customs = snipGetCustom();
+  var filter  = (document.getElementById('snip-search') || {}).value || '';
+  var fl = filter.toLowerCase();
+
+  var all = SNIP_BUILT_IN.concat(customs.map(function(c, i) {
+    return { id: 'c' + i, cat: 'custom', risk: 'safe', label: c.label, cmd: c.cmd };
+  }));
+
+  if (fl) all = all.filter(function(s) { return (s.label + s.cmd).toLowerCase().indexOf(fl) >= 0; });
+
+  var favItems = all.filter(function(s) { return favIds.indexOf(s.id) >= 0; });
+  var bycat = {};
+  all.filter(function(s) { return favIds.indexOf(s.id) < 0; }).forEach(function(s) {
+    if (!bycat[s.cat]) bycat[s.cat] = [];
+    bycat[s.cat].push(s);
+  });
+
+  var CAT_LABELS = { networking: 'Networking', eventviewer: 'Event Viewer', battery: 'Battery',
+                     registry: 'Registry', services: 'Services', system: 'System', custom: 'Custom' };
+  var RISK_STYLE = {
+    safe:    'background:var(--green-bg);color:var(--green);border-color:var(--green)',
+    caution: 'background:var(--amber-bg);color:var(--amber);border-color:var(--amber)',
+    admin:   'background:var(--red-bg);color:var(--red);border-color:var(--red)',
+  };
+
+  function rowHtml(s) {
+    var isFav = favIds.indexOf(s.id) >= 0;
+    var risk  = RISK_STYLE[s.risk] || RISK_STYLE.safe;
+    var cmdTitle = s.cmd.replace(/"/g, '&quot;');
+    return '<div class="snip-row" data-id="' + s.id + '">'
+      + '<button class="snip-fav-btn" onclick="snipToggleFav(\'' + s.id + '\')" title="Favorite" '
+      + 'style="color:' + (isFav ? 'var(--amber)' : 'var(--text3)') + '">' + (isFav ? '&#9733;' : '&#9734;') + '</button>'
+      + '<span class="snip-code" title="' + cmdTitle + '">' + s.label + '</span>'
+      + '<span class="snip-tag" style="' + risk + '">' + s.risk + '</span>'
+      + '<button class="btn-sm p" onclick="snipRun(\'' + s.id + '\')">Run</button>'
+      + '<button class="btn-sm" onclick="snipCopy(\'' + s.id + '\', this)">Copy</button>'
+      + (s.cat === 'custom' ? '<button class="btn-sm r" onclick="snipDeleteCustom(\'' + s.id + '\')">Del</button>' : '')
+      + '</div>';
+  }
+
+  var html = '';
+
+  if (favItems.length) {
+    html += '<div class="snip-section-hdr">&#9733; Favorites</div>';
+    favItems.forEach(function(s) { html += rowHtml(s); });
+  }
+
+  Object.keys(CAT_LABELS).forEach(function(cat) {
+    var items = bycat[cat];
+    if (!items || !items.length) return;
+    html += '<div class="snip-section-hdr" onclick="snipToggleSection(this)" style="cursor:pointer">'
+          + '&#9662; ' + CAT_LABELS[cat] + ' <span style="color:var(--text3);font-weight:400;font-size:10px">(' + items.length + ')</span></div>'
+          + '<div class="snip-section-body">';
+    items.forEach(function(s) { html += rowHtml(s); });
+    html += '</div>';
+  });
+
+  if (!html) html = '<div style="color:var(--text3);font-size:12px;padding:8px">No snippets match.</div>';
+  el.innerHTML = html;
+}
+
+function snipToggleSection(hdr) {
+  var body = hdr.nextElementSibling;
+  if (!body) return;
+  var collapsed = body.style.display === 'none';
+  body.style.display = collapsed ? '' : 'none';
+  hdr.innerHTML = hdr.innerHTML.replace(
+    collapsed ? '&#9658;' : '&#9662;',
+    collapsed ? '&#9662;' : '&#9658;'
+  );
+}
+
+function snipToggleFav(id) { snipSetFav(id, !snipIsFav(id)); snipRender(); }
+
+function snipRun(id) {
+  var all = SNIP_BUILT_IN.concat(snipGetCustom().map(function(c, i) { return { id: 'c' + i, cmd: c.cmd, label: c.label }; }));
+  var s = all.filter(function(x) { return x.id === id; })[0];
+  if (s) runCmd(s.cmd, 'Snippet: ' + s.label);
+}
+
+function snipCopy(id, btnEl) {
+  var all = SNIP_BUILT_IN.concat(snipGetCustom().map(function(c, i) { return { id: 'c' + i, cmd: c.cmd, label: c.label }; }));
+  var s = all.filter(function(x) { return x.id === id; })[0];
+  if (!s) return;
+  copyText(s.cmd);
+  if (!btnEl) return;
+  var prevText = btnEl.textContent, prevColor = btnEl.style.color, prevBorder = btnEl.style.borderColor;
+  btnEl.textContent = 'Copied';
+  btnEl.style.color = 'var(--green)';
+  btnEl.style.borderColor = 'var(--green)';
+  setTimeout(function() {
+    btnEl.textContent = prevText;
+    btnEl.style.color = prevColor;
+    btnEl.style.borderColor = prevBorder;
+  }, 1200);
+}
+
+function snipDeleteCustom(id) {
+  var idx = parseInt(id.replace('c', ''));
+  var customs = snipGetCustom();
+  customs.splice(idx, 1);
+  snipSaveCustom(customs);
+  snipRender();
+}
+
+function snipAddCustom() {
+  var lbl = (document.getElementById('snip-add-label') || {}).value || '';
+  var cmd = (document.getElementById('snip-add-cmd')   || {}).value || '';
+  if (!lbl.trim() || !cmd.trim()) { alert('Enter label and command.'); return; }
+  var customs = snipGetCustom();
+  customs.push({ label: lbl.trim(), cmd: cmd.trim() });
+  snipSaveCustom(customs);
+  var lel = document.getElementById('snip-add-label');
+  var cel = document.getElementById('snip-add-cmd');
+  if (lel) lel.value = '';
+  if (cel) cel.value = '';
+  snipRender();
+}
+
+// ═══════════════════════════════════════════════════
+// HOTKEYS PANEL — combo capture is PowerToys-style: click the box, press
+// the actual key combination, it's recorded live instead of picked from
+// dropdowns. Backend (backend.py's hotkeys.json + RegisterHotKey thread)
+// already accepts any combination of ctrl/alt/shift + a letter/digit/
+// F-key, so this is purely a friendlier way of producing the same
+// {mods, key} shape the old F-key/Ctrl+Alt dropdowns used to write.
+// ═══════════════════════════════════════════════════
+var _hkSource = 'text';
+
+function hkSetSource(src) {
+  _hkSource = src;
+  document.querySelectorAll('#hk-src-seg .hk-seg-opt').forEach(function(b) {
+    b.classList.toggle('active', b.dataset.src === src);
+  });
+  var tw = document.getElementById('hk-src-text-wrap');
+  var sw = document.getElementById('hk-src-snip-wrap');
+  if (tw) tw.style.display = src === 'text' ? '' : 'none';
+  if (sw) sw.style.display = src === 'cmd'  ? '' : 'none';
+  var labelEl = document.getElementById('hk-f-label');
+  var hintEl  = document.getElementById('hk-f-label-hint');
+  if (labelEl) {
+    labelEl.readOnly = src === 'cmd';
+    labelEl.style.opacity = src === 'cmd' ? '.6' : '';
+    labelEl.style.cursor  = src === 'cmd' ? 'not-allowed' : '';
+  }
+  if (hintEl) hintEl.style.display = src === 'cmd' ? '' : 'none';
+  if (src === 'cmd') { _hkFillSnipDropdown(''); _hkSyncLabelFromSnip(); }
+}
+
+function _hkSyncLabelFromSnip() {
+  if (_hkSource !== 'cmd') return;
+  var sel = document.getElementById('hk-f-snip-sel');
+  var labelEl = document.getElementById('hk-f-label');
+  if (!sel || !labelEl) return;
+  var opt = sel.options[sel.selectedIndex];
+  labelEl.value = opt ? opt.textContent : '';
+}
+
+function _hkFillSnipDropdown(selectedCmd) {
+  var sel = document.getElementById('hk-f-snip-sel');
+  if (!sel) return;
+  sel.innerHTML = '';
+  var all = SNIP_BUILT_IN.concat(snipGetCustom().map(function(c, i) { return { id: 'c' + i, label: '[Custom] ' + c.label, cmd: c.cmd }; }));
+  all.forEach(function(s) {
+    var opt = document.createElement('option');
+    opt.value = s.cmd;
+    opt.textContent = s.label;
+    if (s.cmd === selectedCmd) opt.selected = true;
+    sel.appendChild(opt);
+  });
+}
+
+// ── Combo capture ────────────────────────────────────────
+var HK_FKEY_SET = {};
+for (var _i = 1; _i <= 24; _i++) HK_FKEY_SET['F' + _i] = true;
+
+var _hkRecording = false;
+
+function _hkComboLabel(mods, key) {
+  if (!key) return '';
+  var parts = (mods || []).map(function(m) { return m[0].toUpperCase() + m.slice(1); });
+  parts.push(key.toUpperCase());
+  return parts.join('+');
+}
+
+function _hkSetComboBox(text, cls) {
+  var box = document.getElementById('hk-combo-box');
+  if (!box) return;
+  box.textContent = text;
+  box.className = 'hk-combo-box' + (cls ? ' ' + cls : '');
+}
+
+function hkStartRecording() {
+  if (_hkRecording) return;
+  _hkRecording = true;
+  document.getElementById('hk-combo-err').style.display = 'none';
+  _hkSetComboBox('Press keys now\u2026 (Esc to cancel)', 'recording');
+  document.addEventListener('keydown', _hkRecordKeydown, true);
+}
+
+function _hkStopRecording() {
+  if (!_hkRecording) return;
+  _hkRecording = false;
+  document.removeEventListener('keydown', _hkRecordKeydown, true);
+}
+
+function _hkRecordKeydown(e) {
+  e.preventDefault();
+  e.stopPropagation();
+
+  if (e.key === 'Escape') {
+    _hkStopRecording();
+    var key  = document.getElementById('hk-f-key').value;
+    var mods = JSON.parse(document.getElementById('hk-f-mods').value || '[]');
+    _hkSetComboBox(key ? _hkComboLabel(mods, key) : 'Click, then press keys\u2026', key ? 'filled' : '');
+    return;
+  }
+
+  // A bare modifier key press just updates the live preview — the combo
+  // isn't finalized until a real (non-modifier) key comes down too.
+  if (e.key === 'Control' || e.key === 'Alt' || e.key === 'Shift' || e.key === 'Meta') {
+    var liveMods = [];
+    if (e.ctrlKey)  liveMods.push('Ctrl');
+    if (e.altKey)   liveMods.push('Alt');
+    if (e.shiftKey) liveMods.push('Shift');
+    _hkSetComboBox((liveMods.join('+') || 'Press keys now\u2026') + '\u2026', 'recording');
+    return;
+  }
+
+  var mods = [];
+  if (e.ctrlKey)  mods.push('ctrl');
+  if (e.altKey)   mods.push('alt');
+  if (e.shiftKey) mods.push('shift');
+
+  var key = '';
+  var upper = e.key.toUpperCase();
+  if (HK_FKEY_SET[upper]) {
+    key = upper;
+  } else if (/^[a-zA-Z]$/.test(e.key)) {
+    key = upper;
+  } else if (/^[0-9]$/.test(e.key)) {
+    key = e.key;
+  }
+
+  var errEl = document.getElementById('hk-combo-err');
+  if (!key) {
+    errEl.textContent = 'Only letters, digits, or F-keys are supported.';
+    errEl.style.display = '';
+    return;
+  }
+  if (!HK_FKEY_SET[key] && mods.length === 0) {
+    errEl.textContent = 'Letter/number hotkeys need Ctrl, Alt, or Shift held too — a bare letter would hijack normal typing everywhere.';
+    errEl.style.display = '';
+    return;
+  }
+
+  document.getElementById('hk-f-key').value  = key;
+  document.getElementById('hk-f-mods').value = JSON.stringify(mods);
+  errEl.style.display = 'none';
+  _hkSetComboBox(_hkComboLabel(mods, key), 'filled');
+  _hkStopRecording();
+}
+
+function hkOpenForm(idx) {
+  var form = document.getElementById('hk-form');
+  if (!form) return;
+  form.style.display = 'flex';
+  form.style.flexDirection = 'column';
+  form.style.gap = '8px';
+  document.getElementById('hk-form-err').style.display = 'none';
+  document.getElementById('hk-combo-err').style.display = 'none';
+  _hkStopRecording();
+
+  if (idx !== undefined) {
+    document.getElementById('hk-f-idx').value = idx;
+    pyApi('get_hotkeys').then(function(r) {
+      if (!r || r.status !== 'ok') return;
+      var hk = (r.data || [])[idx];
+      if (!hk) return;
+      document.getElementById('hk-f-label').value = hk.label || '';
+
+      var mods = (hk.mods || []).map(function(m) { return m.toLowerCase(); });
+      var key  = (hk.key || '').toUpperCase();
+      document.getElementById('hk-f-key').value  = key;
+      document.getElementById('hk-f-mods').value = JSON.stringify(mods);
+      _hkSetComboBox(_hkComboLabel(mods, key), key ? 'filled' : '');
+
+      var src = hk.source || (hk.cmd ? 'cmd' : 'text');
+      hkSetSource(src);
+      if (src === 'cmd') {
+        _hkFillSnipDropdown(hk.cmd || '');
+        _hkSyncLabelFromSnip();
+      } else {
+        document.getElementById('hk-f-text').value = hk.text || '';
+        var ml = document.getElementById('hk-f-multiline');
+        if (ml) ml.checked = hk.multiline !== false;
+      }
+    });
+  } else {
+    document.getElementById('hk-f-idx').value = '-1';
+    document.getElementById('hk-f-label').value = '';
+    document.getElementById('hk-f-text').value = '';
+    document.getElementById('hk-f-key').value  = '';
+    document.getElementById('hk-f-mods').value = '[]';
+    _hkSetComboBox('Click, then press keys\u2026', '');
+    var ml = document.getElementById('hk-f-multiline');
+    if (ml) ml.checked = false;
+    hkSetSource('text');
+  }
+}
+
+function hkCloseForm() {
+  _hkStopRecording();
+  var form = document.getElementById('hk-form');
+  if (form) form.style.display = 'none';
+}
+
+function hkSaveForm() {
+  var errEl = document.getElementById('hk-form-err');
+  function showErr(msg) { errEl.textContent = msg; errEl.style.display = ''; }
+
+  var key  = document.getElementById('hk-f-key').value;
+  var mods = JSON.parse(document.getElementById('hk-f-mods').value || '[]');
+  if (!key) { showErr('Click the combination box and press a key.'); return; }
+
+  var src = _hkSource;
+  var text = '', cmd = '', multiline = true, label;
+  if (src === 'cmd') {
+    var snipSel = document.getElementById('hk-f-snip-sel');
+    cmd = (snipSel || {}).value || '';
+    if (!cmd) { showErr('Select a snippet.'); return; }
+    var snipOpt = snipSel.options[snipSel.selectedIndex];
+    label = snipOpt ? snipOpt.textContent : '';
+  } else {
+    label = (document.getElementById('hk-f-label') || {}).value.trim();
+    if (!label) { showErr('Enter a label.'); return; }
+    text = (document.getElementById('hk-f-text') || {}).value;
+    if (!text.trim()) { showErr('Enter text to type.'); return; }
+    multiline = !!(document.getElementById('hk-f-multiline') || {}).checked;
+  }
+
+  pyApi('get_hotkeys').then(function(r) {
+    var hotkeys = (r && r.data) || [];
+    var idx = parseInt(document.getElementById('hk-f-idx').value);
+    var wasEnabled = (idx >= 0 && hotkeys[idx]) ? hotkeys[idx].enabled !== false : true;
+    var hk = { key: key, mods: mods, label: label, source: src, text: text, cmd: cmd, multiline: multiline, enabled: wasEnabled };
+    if (idx >= 0 && idx < hotkeys.length) hotkeys[idx] = hk;
+    else hotkeys.push(hk);
+    pyApi('save_hotkeys', JSON.stringify(hotkeys)).then(function() { hkCloseForm(); hkRenderList(); });
+  });
+}
+
+function hkRenderList() {
+  pyApi('get_hotkeys').then(function(r) {
+    var el = document.getElementById('hk-list');
+    if (!el) return;
+    var hotkeys = (r && r.data) || [];
+    if (!hotkeys.length) {
+      el.innerHTML = '<div style="color:var(--text3);font-size:12px">No hotkeys configured yet.</div>';
+      return;
+    }
+    el.innerHTML = hotkeys.map(function(hk, i) {
+      var combo = (hk.mods || []).map(function(m) { return m[0].toUpperCase() + m.slice(1); }).join('+');
+      if (combo && hk.key) combo += '+' + hk.key.toUpperCase();
+      else if (hk.key) combo = hk.key.toUpperCase();
+      var srcLabel = hk.source === 'cmd' ? '&#8984; CMD' : '&#9998; Text';
+      return '<div class="snip-row" style="justify-content:flex-start">'
+        + '<span style="font-family:var(--mono);font-size:11px;font-weight:600;color:var(--blue);min-width:70px;flex-shrink:0">' + combo + '</span>'
+        + '<span style="flex:1;min-width:60px;font-size:11px;color:var(--text2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="' + (hk.label || '') + '">' + hk.label + '</span>'
+        + '<span style="font-size:10px;color:var(--text3);flex-shrink:0">' + srcLabel + '</span>'
+        + '<label class="hk-switch" title="Enable / disable">'
+        + '<input type="checkbox" ' + (hk.enabled !== false ? 'checked' : '') + ' onchange="hkToggle(' + i + ',this.checked)"><span class="hk-slider"></span></label>'
+        + '<button class="btn-sm" onclick="hkOpenForm(' + i + ')">Edit</button>'
+        + '<button class="btn-sm r" onclick="hkDelete(' + i + ')">Del</button>'
+        + '</div>';
+    }).join('');
+    pyApi('get_hotkey_status').then(function(s) {
+      var el2 = document.getElementById('hk-status-line');
+      if (!el2) return;
+      if (!s || !s.data) {
+        el2.textContent = 'Could not reach the app backend to check hotkey status.';
+        el2.style.color = 'var(--red)';
+        return;
+      }
+      var d = s.data;
+      if (d.crash) {
+        el2.textContent = 'Hotkey listener crashed on startup: ' + d.crash;
+        el2.style.color = 'var(--red)';
+        return;
+      }
+      if (!d.thread_running) {
+        el2.textContent = 'Hotkey listener is not running.';
+        el2.style.color = 'var(--red)';
+        return;
+      }
+      el2.style.color = '';
+      el2.textContent = d.registered + ' registered' + (d.failed && d.failed.length ? ' \u00b7 ' + d.failed.length + ' failed: ' + d.failed.join(', ') : '');
+    });
+  });
+}
+
+function hkToggle(idx, enabled) {
+  pyApi('get_hotkeys').then(function(r) {
+    var hotkeys = (r && r.data) || [];
+    if (hotkeys[idx]) hotkeys[idx].enabled = enabled;
+    pyApi('save_hotkeys', JSON.stringify(hotkeys)).then(function() { hkRenderList(); });
+  });
+}
+
+function hkDelete(idx) {
+  if (!confirm('Delete this hotkey?')) return;
+  pyApi('get_hotkeys').then(function(r) {
+    var hotkeys = (r && r.data) || [];
+    hotkeys.splice(idx, 1);
+    pyApi('save_hotkeys', JSON.stringify(hotkeys)).then(function() { hkRenderList(); });
+  });
+}
+
+function hkTestType() {
+  pyApi('test_type_text').then(function(r) {
+    var el = document.getElementById('hk-status-line');
+    if (el) { el.textContent = 'Test text typed! (' + (r && r.msg || '') + ')'; setTimeout(function() { hkRenderList(); }, 2000); }
+  });
+}
+
+// ── Titlebar drag fallback (same pattern as the main app) ────────────
+document.addEventListener('DOMContentLoaded', function() {
+  var tb = document.querySelector('.titlebar');
+  if (tb) {
+    tb.addEventListener('mousedown', function(e) {
+      if (e.button !== 0 || e.target.closest('button,a,input,select')) return;
+      e.preventDefault();
+      if (window.pywebview) window.pywebview.api.win_start_drag();
+    });
+  }
+  snipRender();
+  hkRenderList();
+});
+</script>
+</body>
+</html>

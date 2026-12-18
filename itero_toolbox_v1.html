@@ -94,7 +94,7 @@ html.melody{
 html.pompompurin body,html.melody body,html.sponge body,html.warner body{font-weight:600}
 html.pompompurin .titlebar,html.melody .titlebar{background:var(--titlebar-bg)}
 html.pompompurin .app,html.melody .app,html.sponge .app,html.warner .app{background:var(--bg)}
-html.pompompurin .iinput,html.melody .iinput,html.sponge .iinput,html.warner .iinput{border-radius:14px;font-weight:600}
+html.pompompurin .iinput,html.melody .iinput,html.sponge .iinput,html.warner .iinput{font-weight:600}
 html.pompompurin .bcard,html.pompompurin .hcard,html.melody .bcard,html.melody .hcard,
 html.sponge .bcard,html.sponge .hcard,html.warner .bcard,html.warner .hcard{border-radius:16px}
 html.pompompurin .sh-title,html.pompompurin .bcard-title,html.pompompurin label,
@@ -291,8 +291,9 @@ html.size-large #sidebar-icons{zoom:1.3}
 .tb-meta span{color:var(--blue)}.tb-win{background:var(--bg3);border:1px solid var(--border);border-radius:var(--r);padding:2px 8px;font-size:10px;color:var(--text3)}
 /* intake */
 .ilabel{font-size:11px;color:var(--text3);white-space:nowrap;font-family:var(--mono)}
-.iinput{background:var(--bg3);border:1px solid var(--border);border-radius:var(--r);padding:5px 10px;font-size:12px;line-height:1.3;color:var(--text);font-family:var(--sans);outline:none;transition:border-color .18s var(--ease-out)}
+.iinput{background:var(--bg3);border:1px solid var(--border);border-radius:var(--r);padding:5px 8px;font-size:12px;line-height:1.3;color:var(--text);font-family:var(--sans);outline:none;transition:border-color .18s var(--ease-out)}
 .iinput::placeholder{color:var(--text3)}.iinput:focus{border-color:var(--blue)}
+#sn-wrap:focus-within{border-color:var(--blue)}
 .iinput.agent{width:140px}.iinput.ticket{width:148px}.iinput.serial{width:190px}
 #in-serial{width:190px}
 
@@ -311,7 +312,7 @@ html.size-large #sidebar-icons{zoom:1.3}
 .reorder-row.dragging{background:var(--blue-bg);color:var(--blue);box-shadow:0 4px 10px rgba(0,0,0,.3);transition:none}
 .reorder-handle{flex-shrink:0;width:12px;height:12px;color:var(--text3);cursor:grab;touch-action:none}
 .reorder-row.dragging .reorder-handle{cursor:grabbing}
-#in-model,#in-reason,#in-reason-sub{
+#in-model,#in-reason,#in-reason-sub,#in-warranty{
   -webkit-appearance:none;appearance:none;
   padding:5px 20px 5px 8px;
   text-overflow:ellipsis;white-space:nowrap;overflow:hidden;
@@ -400,7 +401,7 @@ html.size-large #sidebar-icons{zoom:1.3}
 .pill-teal{background:var(--bg4);color:var(--text2);border-color:var(--border2)}
 .pill-purple{background:var(--bg4);color:var(--text2);border-color:var(--border2)}
 /* buttons */
-.btn-sm{font-size:12px;font-weight:500;padding:5px 11px;border-radius:var(--r);border:1px solid var(--border2);background:transparent;color:var(--text2);cursor:pointer;font-family:var(--sans);transition:all .16s var(--ease-out);white-space:nowrap}
+.btn-sm{font-size:12px;font-weight:500;padding:5px 9px;border-radius:var(--r);border:1px solid var(--border2);background:transparent;color:var(--text2);cursor:pointer;font-family:var(--sans);transition:all .16s var(--ease-out);white-space:nowrap}
 .btn-sm:hover{background:var(--bg4);color:var(--text)}
 .btn-sm.p{background:var(--blue-dim);border-color:var(--blue);color:var(--blue)}.btn-sm.p:hover{background:var(--blue);color:#fff}
 .btn-sm.g{background:var(--green-bg);border-color:#2a5e42;color:var(--green)}.btn-sm.g:hover{background:#1a3d2a;color:var(--green)}
@@ -479,6 +480,14 @@ html.size-large #sidebar-icons{zoom:1.3}
    is a lossless swap that also animates smoothly. */
 #sidebar-toggle-icon{transition:transform .22s var(--ease-out)}
 #sidebar.collapsed #sidebar-toggle-icon{transform:rotate(180deg)}
+/* Collapsed sidebar: the toggle sits right above the icon-only nav strip,
+   so it needs the exact same 26x26/rounded/centered proportions as those
+   tiles (.nav-icon-only) instead of its expanded-state full-width 36px bar
+   with a hard bottom border — otherwise it reads as an oversized, crooked
+   outlier at the top of an otherwise even icon grid. !important is needed
+   because the base size/border live on the element's own inline style. */
+#sidebar.collapsed #sidebar-toggle{height:26px!important;width:26px!important;margin:4px auto 2px!important;border-bottom:none!important;border-radius:var(--r)!important;color:var(--text3)}
+#sidebar.collapsed #sidebar-toggle:hover{background:var(--bg3);color:var(--text)}
 /* scrollbar */
 ::-webkit-scrollbar{width:4px;height:4px}::-webkit-scrollbar-track{background:transparent}::-webkit-scrollbar-thumb{background:var(--border2);border-radius:3px}
 /* hold blink */
@@ -828,11 +837,27 @@ html.size-large #sidebar-icons{zoom:1.3}
 
 <!-- INTAKE BAR -->
 <div class="intake-bar" id="intake-bar">
- <div id="intake-row1" style="display:grid;grid-template-columns:241px 155px 1px 155px;column-gap:10px;align-items:center;width:100%;box-sizing:border-box;min-width:0">
-  <div id="sn-wrap" style="display:flex;flex-direction:row;gap:6px;align-items:center;min-width:0;overflow:hidden">
-    <div style="position:relative;flex-shrink:0;width:155px;min-width:0">
-      <input class="iinput serial" id="in-serial" placeholder="Scanner S/N" autocomplete="off"
-        style="width:100%;min-width:0;box-sizing:border-box;padding-right:22px"
+ <!-- Scanner line: everything about the scanner itself (S/N, Wand S/N,
+      Model), plus Warranty (only for Wand/PPC/Part Replacement — sits in
+      the slot Reason used to occupy here) and the MAT search button, all
+      on one line. Flex (not grid) so hidden items (sn-wrap for Office PC,
+      Warranty otherwise) just collapse instead of leaving a stray gap.
+      Boxes are sized to what their content actually needs (none of these
+      ever hold much text) instead of the old oversized widths, both to
+      keep them visually even and so nothing has to be clipped to fit —
+      flex-wrap is a hard backstop so an overflow wraps to a second line
+      instead of silently hiding the search button off the right edge. -->
+ <div id="intake-row1" style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;width:100%;box-sizing:border-box;min-width:0">
+  <!-- Scanner S/N + Wand S/N unified into one bordered box so they read as
+       a single field instead of two separate pills. in-wand-sn is readonly
+       — it never takes typed input, only matApplyData() ever sets its
+       value (pulled in from a MAT search on in-serial) — "WAND" is just its
+       placeholder, so a pulled serial writes right over it like any normal
+       field instead of sitting next to a separate always-on label. -->
+  <div id="sn-wrap" style="display:flex;flex-direction:row;gap:4px;align-items:center;min-width:0;overflow:hidden;flex-shrink:0;background:var(--bg3);border:1px solid var(--border);border-radius:var(--r);padding:0 6px;box-sizing:border-box;transition:border-color .18s var(--ease-out)">
+    <div style="position:relative;flex-shrink:0;width:140px;min-width:0">
+      <input id="in-serial" placeholder="Scanner S/N" autocomplete="off"
+        style="width:100%;min-width:0;box-sizing:border-box;padding:5px 22px 5px 0;font-size:12px;line-height:1.3;color:var(--text);font-family:var(--sans);background:none;border:none;outline:none"
         oninput="parseSN(this.value);flSyncFromIntake();matReset()"
         onpaste="var _e=this;setTimeout(function(){parseSN(_e.value);flSyncFromIntake();matReset();},30)">
       <button id="in-serial-mat-arrow" onclick="matOpenPopup('in-serial-mat-arrow')" title="MAT info"
@@ -840,11 +865,13 @@ html.size-large #sidebar-icons{zoom:1.3}
         <svg width="8" height="8" viewBox="0 0 8 8"><path d="M1.5 3l2.5 2.5L6.5 3" stroke="currentColor" stroke-width="1.3" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
       </button>
     </div>
-    <input class="iinput" id="in-wand-sn" placeholder="Wand S/N" autocomplete="off"
-      title="Wand serial number — auto-filled from MAT"
-      style="width:80px;min-width:0;box-sizing:border-box;height:26px;padding:2px 8px;font-size:11px;font-family:var(--mono);flex-shrink:0">
+    <div style="width:1px;height:14px;background:var(--border);flex-shrink:0"></div>
+    <input id="in-wand-sn" readonly autocomplete="off" placeholder="WAND"
+      title="Wand serial number — auto-filled from a MAT search · double-click to copy"
+      ondblclick="copyWandSn(this)"
+      style="width:60px;min-width:0;flex-shrink:0;box-sizing:border-box;padding:5px 0;font-size:11px;font-family:var(--mono);color:var(--text);background:none;border:none;outline:none;cursor:pointer">
   </div>
-  <div id="in-model-wrap" style="min-width:0;overflow:hidden">
+  <div id="in-model-wrap" style="min-width:0;overflow:hidden;flex-shrink:0;width:150px">
   <select class="iinput" id="in-model" style="width:100%;min-width:0;box-sizing:border-box;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" onchange="toggleSnField(this.value);applyOfficePcMode(this.value);updateSF();highlightNKeys(this.value);updateWandModelBanner(this.value);syncWandTabFromModel(this.value);checkSlfddModelCompat();if(document.getElementById('panel-orderparts').classList.contains('active'))renderOrderPartsCatalog();flRefreshSoftwareSubs();flSyncFromIntake()">
     <option value="">Model</option>
     <option value="Office PC">Office PC</option>
@@ -865,8 +892,40 @@ html.size-large #sidebar-icons{zoom:1.3}
     <option value="5D Plus Lite LC">5D Plus Lite LC</option>
   </select>
   </div>
-  <div class="isep"></div>
-  <div id="in-reason-wrap" style="min-width:0;overflow:hidden;position:relative">
+  <!-- Warranty status: only for Wand/PPC/Part Replacement — moved up here
+       (Reason's old spot) so it's part of the scanner line instead of
+       sitting apart from it. No separator before it (removed) — it reads
+       fine as just the next box in the line. -->
+  <div id="in-warranty-wrap" style="flex-shrink:0;width:130px;min-width:0">
+    <select class="iinput" id="in-warranty" style="width:100%;min-width:0;box-sizing:border-box;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px" onchange="flBuildOutputs()">
+      <option value="">Warranty</option>
+      <option value="Active">Active</option>
+      <option value="Inactive">Inactive</option>
+      <option value="Customer Satisfaction">CSAT</option>
+      <option value="Physical Damage">Physical Damage</option>
+      <option value="DOA">DOA</option>
+    </select>
+  </div>
+  <div id="conn-wrap" style="display:flex;align-items:center;gap:5px;min-width:0;flex-shrink:0;margin-left:auto">
+    <div id="check-btn-wrap" style="flex-shrink:0;position:relative">
+      <!-- MAT-only lookup for the Documentation Scanner S/N. Clicking
+           runs MAT against #in-serial and opens the shared MAT popup. -->
+      <button id="check-btn" onclick="checkMatSearch(event)" title="Search MAT info for this Scanner S/N"
+        style="height:26px;width:26px;padding:0;
+               background:var(--bg3);border:1px solid var(--border);border-radius:var(--r);
+               color:var(--text3);cursor:pointer;transition:all .16s var(--ease-out);display:flex;align-items:center;justify-content:center">
+        <div class="mat-fill"></div>
+        <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="6.5" cy="6.5" r="5"/><line x1="10.5" y1="10.5" x2="14.5" y2="14.5"/></svg>
+      </button>
+    </div>
+  </div>
+ </div>
+ <!-- Reason line: Reason/Request directly to the left of Specific Reason,
+      then Subject text filling the rest. Flex, same reason as row1 above —
+      when Specific Reason has no options for the current reason (hidden),
+      Subject text starts right after Reason with no leftover gap. -->
+ <div id="intake-row2" style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;width:100%;box-sizing:border-box;min-width:0;margin-top:8px">
+  <div id="in-reason-wrap" style="min-width:0;overflow:hidden;position:relative;flex-shrink:0;width:155px">
   <select class="iinput" id="in-reason" style="display:none" onchange="reasonChanged()">
     <option value="">None</option>
     <option value="Account Management">Account Management</option>
@@ -887,9 +946,7 @@ html.size-large #sidebar-icons{zoom:1.3}
     <svg width="8" height="8" viewBox="0 0 8 8"><path d="M1.5 3l2.5 2.5L6.5 3" stroke="currentColor" stroke-width="1.3" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
   </button>
   </div>
- </div>
- <div id="intake-row2" style="display:grid;grid-template-columns:auto 1fr auto auto;column-gap:10px;align-items:center;width:100%;box-sizing:border-box;min-width:0;margin-top:8px">
-  <div id="in-reason-sub-wrap" style="display:none;grid-column:1;width:140px;min-width:0;overflow:hidden;position:relative">
+  <div id="in-reason-sub-wrap" style="display:none;width:140px;min-width:0;overflow:hidden;position:relative;flex-shrink:0">
   <select class="iinput" id="in-reason-sub" style="display:none" onchange="flSyncFromIntake()">
     <option value="">Specific reason</option>
   </select>
@@ -899,34 +956,8 @@ html.size-large #sidebar-icons{zoom:1.3}
   </button>
   </div>
   <input class="iinput" id="fl-subject-override" placeholder="+ Subject text..." autocomplete="off" spellcheck="true" lang="en"
-    style="grid-column:2;width:100%;min-width:0;box-sizing:border-box;height:26px;padding:2px 8px;font-size:11px;font-family:var(--mono)"
+    style="flex:1;min-width:0;box-sizing:border-box;height:26px;padding:2px 8px;font-size:11px;font-family:var(--mono)"
     oninput="flBuildSubject()" title="Appended to auto-generated subject">
-  <!-- Warranty status: only for Wand/PPC/Part Replacement — a separate tab
-       from Specific Reason now, so Specific Reason stays a normal sub-issue
-       list instead of being repurposed. -->
-  <div id="in-warranty-wrap" style="display:none;grid-column:3;width:120px;min-width:0">
-    <select class="iinput" id="in-warranty" style="width:100%;min-width:0;box-sizing:border-box;font-size:12px" onchange="flBuildOutputs()">
-      <option value="">Warranty</option>
-      <option value="Active">Active</option>
-      <option value="Inactive">Inactive</option>
-      <option value="Customer Satisfaction">Customer Satisfaction</option>
-      <option value="Physical Damage">Physical Damage</option>
-      <option value="DOA">DOA</option>
-    </select>
-  </div>
-  <div id="conn-wrap" style="grid-column:4;display:flex;align-items:center;gap:5px;min-width:0">
-    <div id="check-btn-wrap" style="flex-shrink:0;position:relative">
-      <!-- MAT-only lookup for the Documentation Scanner S/N. Clicking
-           runs MAT against #in-serial and opens the shared MAT popup. -->
-      <button id="check-btn" onclick="checkMatSearch(event)" title="Search MAT info for this Scanner S/N"
-        style="height:26px;width:26px;padding:0;
-               background:var(--bg3);border:1px solid var(--border);border-radius:var(--r);
-               color:var(--text3);cursor:pointer;transition:all .16s var(--ease-out);display:flex;align-items:center;justify-content:center">
-        <div class="mat-fill"></div>
-        <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="6.5" cy="6.5" r="5"/><line x1="10.5" y1="10.5" x2="14.5" y2="14.5"/></svg>
-      </button>
-    </div>
-  </div>
  </div>
 </div>
 
@@ -1071,11 +1102,6 @@ html.size-large #sidebar-icons{zoom:1.3}
       <svg class="nav-icon" viewBox="0 0 16 16" fill="none"><circle cx="8" cy="8" r="5" stroke="currentColor" stroke-width="1.3"/><path d="M8 5v3l2 1.5" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg>
       History
     </div>
-    <div class="nav-item" id="nav-linkunlink" onclick="switchPanel('linkunlink',this)">
-      <svg class="nav-icon" viewBox="0 0 16 16" fill="none"><path d="M6 8a3 3 0 004.24 0l2-2a3 3 0 00-4.24-4.24l-1 1" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/><path d="M10 8a3 3 0 00-4.24 0l-2 2a3 3 0 004.24 4.24l1-1" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>
-      Link / Unlink
-    </div>
-
     <!-- Escalations only -->
     <div class="nav-div" id="nav-report-div"></div>
     <div class="nav-sec" id="nav-report-sec">Escalations</div>
@@ -1096,7 +1122,6 @@ html.size-large #sidebar-icons{zoom:1.3}
     <div class="nav-icon-only" id="icon-orderparts" title="Order Parts" onclick="switchPanel('orderparts',document.getElementById('nav-orderparts'))"><svg viewBox="0 0 16 16" fill="none"><path d="M2 5l6-3 6 3-6 3-6-3z" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/><path d="M2 5v6l6 3 6-3V5" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/><path d="M8 8v6" stroke="currentColor" stroke-width="1.3"/></svg></div>
     <div style="width:24px;height:1px;background:var(--border);margin:4px 0"></div>
     <div class="nav-icon-only" title="History" onclick="switchPanel('history',document.getElementById('nav-history'))"><svg viewBox="0 0 16 16" fill="none"><circle cx="8" cy="8" r="5" stroke="currentColor" stroke-width="1.3"/><path d="M8 5v3l2 1.5" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg></div>
-    <div class="nav-icon-only" title="Link / Unlink" onclick="switchPanel('linkunlink',document.getElementById('nav-linkunlink'))"><svg viewBox="0 0 16 16" fill="none"><path d="M6 8a3 3 0 004.24 0l2-2a3 3 0 00-4.24-4.24l-1 1" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/><path d="M10 8a3 3 0 00-4.24 0l-2 2a3 3 0 004.24 4.24l1-1" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg></div>
     <div class="nav-icon-only" id="icon-report" title="Report" onclick="switchPanel('report',document.getElementById('nav-report'))"><svg viewBox="0 0 16 16" fill="none"><rect x="2" y="2" width="12" height="12" rx="2" stroke="currentColor" stroke-width="1.3"/><path d="M5 5.5h6M5 8h6M5 10.5h3.5" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg></div>
   </div>
 
@@ -1217,11 +1242,18 @@ html.size-large #sidebar-icons{zoom:1.3}
       </div>
     </div>
 
+    <!-- RMA button + office-closing-days calendar button + catalog shortcut
+         — grouped in their own row with align-items:center so they always
+         line up with each other, independent of how tall the other (hidden)
+         siblings in the outer row are. margin-left:auto pushes the whole
+         group to the right edge of that row instead of sitting wherever it
+         falls after TV ID/TV PASS. -->
+    <div id="fl-rma-group" style="display:flex;align-items:center;gap:6px;margin-left:auto">
     <!-- TS-only: RMA contact details (Wand/PPC Replacement) -->
     <div id="fl-rma-wrap" style="display:none;position:relative">
-      <div id="fl-rma-btn" onclick="rmaPopulate()" title="Copy RMA contact details to clipboard" style="position:relative;display:flex;align-items:center;height:24px;padding:0 28px 0 10px;box-sizing:border-box;background:var(--bg3);border:1px solid var(--border);border-radius:20px;cursor:pointer;user-select:none;white-space:nowrap;font-family:var(--mono);font-size:10px;color:var(--text3);transition:all .15s" onmouseover="this.style.borderColor='var(--blue)';this.style.color='var(--blue)'" onmouseout="this.style.borderColor='var(--border)';this.style.color='var(--text3)'">
+      <div id="fl-rma-btn" onclick="rmaPopulate()" title="Copy RMA contact details to clipboard" style="position:relative;display:flex;align-items:center;height:24px;padding:0 28px 0 10px;box-sizing:border-box;background:var(--bg3);border:1px solid var(--border);border-radius:20px;cursor:pointer;user-select:none;white-space:nowrap;font-family:var(--mono);font-size:10px;line-height:24px;color:var(--text3);transition:all .15s" onmouseover="this.style.borderColor='var(--blue)';this.style.color='var(--blue)'" onmouseout="this.style.borderColor='var(--border)';this.style.color='var(--text3)'">
         <span id="fl-rma-label">RMA</span>
-        <button id="fl-rma-extra-btn" onclick="event.stopPropagation();rmaToggleManualPanel()" title="Enter RMA contact details manually" style="position:absolute;top:50%;right:5px;transform:translateY(-50%);font-size:9px;padding:0 5px;height:14px;line-height:12px;border-radius:8px;border:1px solid var(--border2);background:var(--bg4);color:var(--text3);cursor:pointer">+</button>
+        <button id="fl-rma-extra-btn" onclick="event.stopPropagation();rmaToggleManualPanel()" title="Enter RMA contact details manually" style="position:absolute;top:50%;right:5px;transform:translateY(-50%);font-size:9px;line-height:12px;padding:0 5px;height:14px;border-radius:8px;border:1px solid var(--border2);background:var(--bg4);color:var(--text3);cursor:pointer">+</button>
       </div>
       <div id="fl-rma-extra-panel" onclick="event.stopPropagation()" style="display:none;position:fixed;width:200px;box-sizing:border-box;background:var(--bg2);border:1px solid var(--border2);border-radius:var(--r);padding:8px;z-index:2000;box-shadow:0 4px 16px rgba(0,0,0,.3)">
         <input class="iinput" id="fl-rma-name" placeholder="Name" autocomplete="off" style="width:100%;height:22px;padding:2px 6px;font-size:11px;margin-bottom:5px;box-sizing:border-box">
@@ -1235,8 +1267,8 @@ html.size-large #sidebar-icons{zoom:1.3}
          CLOSED; the Logistics note is built from that and copied together
          with the RMA contact block when the RMA button itself is clicked
          (see rmaBuildText). -->
-    <div id="fl-rma-cal-wrap" style="display:none;position:relative">
-      <button id="fl-rma-cal-btn" onclick="event.stopPropagation();rmaToggleCalPanel()" title="Office closing days (For Logistics note)" style="display:flex;align-items:center;justify-content:center;width:24px;height:24px;padding:0;background:var(--bg3);border:1px solid var(--border);border-radius:var(--r);color:var(--text3);cursor:pointer">
+    <div id="fl-rma-cal-wrap" style="display:none;position:relative;flex-shrink:0">
+      <button id="fl-rma-cal-btn" onclick="event.stopPropagation();rmaToggleCalPanel()" title="Office closing days (For Logistics note)" style="display:flex;align-items:center;justify-content:center;width:24px;height:24px;box-sizing:border-box;padding:0;margin:0;line-height:1;font-size:0;background:var(--bg3);border:1px solid var(--border);border-radius:var(--r);color:var(--text3);cursor:pointer;vertical-align:top">
         <svg width="13" height="13" viewBox="0 0 16 16" fill="none"><rect x="2" y="3" width="12" height="11" rx="1.5" stroke="currentColor" stroke-width="1.3"/><path d="M5 1.5v3M11 1.5v3M2 6.5h12" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>
       </button>
       <div id="fl-rma-cal-panel" onclick="event.stopPropagation()" style="display:none;position:fixed;width:190px;box-sizing:border-box;background:var(--bg2);border:1px solid var(--border2);border-radius:var(--r);padding:8px;z-index:2000;box-shadow:0 4px 16px rgba(0,0,0,.3)">
@@ -1244,6 +1276,30 @@ html.size-large #sidebar-icons{zoom:1.3}
         <div style="font-family:var(--mono);font-size:9px;color:var(--text3);margin-bottom:6px">Click = half day &#183; Double-click = closed</div>
         <div id="fl-rma-cal-days" style="display:flex;flex-wrap:wrap;gap:4px"></div>
       </div>
+    </div>
+
+    <!-- Opens a popup listing the current model's parts to copy from,
+         for Reason = Wand/PPC/Part Replacement. Icon geometry matches the
+         calendar button's (same rect bounds) so the two stay visually
+         identical in size/alignment. -->
+    <div id="fl-catalog-shortcut-wrap" style="display:none;position:relative;flex-shrink:0">
+      <button id="fl-catalog-shortcut-btn" onclick="openOrderPartsPopup()" title="View this model's parts to copy" style="display:flex;align-items:center;justify-content:center;width:24px;height:24px;box-sizing:border-box;padding:0;margin:0;line-height:1;font-size:0;background:var(--bg3);border:1px solid var(--border);border-radius:var(--r);color:var(--text3);cursor:pointer;vertical-align:top">
+        <svg width="13" height="13" viewBox="0 0 16 16" fill="none"><rect x="2" y="3" width="12" height="11" rx="1.5" stroke="currentColor" stroke-width="1.3"/><path d="M2 7h12" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/><path d="M8 3v11" stroke="currentColor" stroke-width="1.2"/></svg>
+      </button>
+    </div>
+    </div>
+  </div>
+
+  <!-- Parts popup opened by the catalog shortcut button above — lists the
+       current model's parts to copy without leaving the Documentation
+       panel. -->
+  <div id="order-parts-popup" onclick="if(event.target===this)closeOrderPartsPopup()" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:3000;align-items:center;justify-content:center">
+    <div style="width:420px;max-width:90vw;max-height:80vh;display:flex;flex-direction:column;background:var(--bg2);border:1px solid var(--border2);border-radius:var(--r);box-shadow:0 8px 32px rgba(0,0,0,.4)">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 12px;border-bottom:1px solid var(--border)">
+        <span id="order-parts-popup-title" style="font-family:var(--mono);font-size:11px;font-weight:600;color:var(--blue);text-transform:uppercase;letter-spacing:.03em">Parts</span>
+        <button onclick="closeOrderPartsPopup()" style="width:20px;height:20px;display:flex;align-items:center;justify-content:center;background:var(--bg3);border:1px solid var(--border);border-radius:var(--r);color:var(--text3);cursor:pointer;font-size:12px;line-height:1;padding:0">&#215;</button>
+      </div>
+      <div id="order-parts-popup-list" style="display:flex;flex-direction:column;gap:8px;padding:10px;overflow-y:auto"></div>
     </div>
   </div>
 
@@ -1266,11 +1322,11 @@ html.size-large #sidebar-icons{zoom:1.3}
     </div>
     <div id="fl-actions-chips" style="display:flex;flex-wrap:wrap;gap:4px;margin-top:5px">
       <button id="chip-drain" class="fl-chip" onclick="flToggleChip(this)" data-val="Power Drain">🔋 Drain</button>
-      <button class="fl-chip" onclick="flToggleChip(this)" data-val="Pictures">📷 Pics</button>
-      <button class="fl-chip" onclick="flToggleChip(this)" data-val="HWD">⚙ HWD</button>
-      <button id="chip-net-diag" class="fl-chip" onclick="flToggleChip(this)" data-val="Network diagnosis">🌐 Net Diag</button>
-      <button id="chip-bat-rep" class="fl-chip" onclick="flToggleChip(this)" data-val="Battery Replacement">🔌 Bat Rep</button>
-      <button id="chip-transfer-ts" class="fl-chip" onclick="flToggleChip(this)" data-val="Transferred to TS">↗ To TS</button>
+      <button class="fl-chip" onclick="flToggleChip(this)" data-val="Pictures" style="display:none">📷 Pics</button>
+      <button class="fl-chip" onclick="flToggleChip(this)" data-val="HWD" style="display:none">⚙ HWD</button>
+      <button id="chip-net-diag" class="fl-chip" onclick="flToggleChip(this)" data-val="Network diagnosis" style="display:none">🌐 Net Diag</button>
+      <button id="chip-bat-rep" class="fl-chip" onclick="flToggleChip(this)" data-val="Battery Replacement" style="display:none">🔌 Bat Rep</button>
+      <button id="chip-transfer-ts" class="fl-chip" onclick="flToggleChip(this)" data-val="Transferred to TS" style="display:none">↗ To TS</button>
       <div id="fl-kb-ind-wrap" style="display:none">
         <button id="fl-kb-ind-btn" onclick="flToggleKbIndicator()" title="No KB added yet" style="display:flex;align-items:center;gap:5px;height:22px;padding:0 9px;background:var(--red-bg);border:1px solid var(--red);border-radius:20px;cursor:pointer;user-select:none;white-space:nowrap;transition:all .15s">
           <svg width="10" height="10" viewBox="0 0 14 14" fill="none" style="flex-shrink:0"><path id="fl-kb-ind-path" d="M3 3l8 8M11 3l-8 8" stroke="var(--red)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
@@ -1332,7 +1388,7 @@ html.size-large #sidebar-icons{zoom:1.3}
 
   <!-- Output: Description — tile, click anywhere to copy -->
   <div style="margin-bottom:10px">
-    <div id="fl-desc-header" onclick="flCopyDescBar()" style="background:var(--bg4);border:1px solid var(--border2);border-radius:var(--r);padding:6px 12px;margin-bottom:3px;display:flex;align-items:center;justify-content:space-between;cursor:pointer;user-select:none;transition:border-color .15s" onmouseover="this.style.borderColor='var(--blue)'" onmouseout="this.style.borderColor='var(--border2)'">
+    <div id="fl-desc-header" onclick="flCopyDescBar()" style="display:flex;align-items:center;justify-content:space-between;gap:5px;margin-bottom:5px;cursor:pointer;user-select:none">
       <span style="display:flex;align-items:center;gap:5px">
         <span id="fl-desc-caret" onclick="event.stopPropagation();flDescToggle()" style="font-family:var(--mono);font-size:10px;color:var(--text3);cursor:pointer;padding:2px 4px;margin:-2px -4px">▶</span>
         <span style="font-family:var(--mono);font-size:10px;color:var(--text3);text-transform:uppercase;letter-spacing:0.04em">Description</span>
@@ -1367,6 +1423,12 @@ html.size-large #sidebar-icons{zoom:1.3}
         </button>
       </div>
       <div id="qa-row" style="display:flex;flex-wrap:wrap;gap:6px"></div>
+      <!-- Outcomes list starts collapsed — it's long enough that leaving it
+           expanded by default just looks like a messy wall of pills. -->
+      <div id="qa-outcomes-header" onclick="qaOutcomesCollapseToggle()" style="display:none;align-items:center;gap:5px;cursor:pointer;user-select:none;margin-bottom:5px">
+        <span id="qa-outcomes-caret" style="font-family:var(--mono);font-size:9px;color:var(--text3);transition:transform .15s;display:inline-block">▶</span>
+        <span style="font-family:var(--mono);font-size:10px;color:var(--text3)">Outcomes list</span>
+      </div>
       <div id="qa-outcomes-row" style="display:none;flex-wrap:wrap;gap:6px"></div>
     </div>
   </div>
@@ -2197,72 +2259,6 @@ html.size-large #sidebar-icons{zoom:1.3}
   <button class="btn-sm p" style="margin-top:2px" onclick="copyToSF()">Copy to clipboard for Salesforce</button>
 </div>
 
-<!-- ══════════════ LINK / UNLINK ══════════════ -->
-<div class="panel" id="panel-linkunlink">
-  <div class="sh"><span class="sh-title">Link / Unlink</span><span class="pill pill-blue">Generates Excel for escalation</span></div>
-
-  <details style="margin-bottom:14px">
-    <summary style="font-size:11px;color:var(--text3);cursor:pointer;font-family:var(--mono);padding:6px 10px;background:var(--bg3);border:1px solid var(--border);border-radius:var(--r);user-select:none">
-      ▼ When to use — common symptoms
-    </summary>
-    <div style="background:var(--bg3);border:1px solid var(--border);border-top:none;border-radius:0 0 var(--r) var(--r);padding:9px 14px;font-size:11px;color:var(--text3);line-height:1.8">
-      Use when doctor contact in SFDC does not match the MAT Person.
-      Symptoms: intraoral/Invisalign cases not uploading to IDS · doctor name appears twice · scans visible on scanner but not on myitero.com · lost scans after password reset.
-      Changes in MAT: immediate. In SFDC: up to 5 business days.
-    </div>
-  </details>
-
-  <div style="display:flex;flex-direction:column;gap:9px;margin-bottom:16px">
-    <div style="display:flex;align-items:center;gap:10px">
-      <span style="font-size:11px;color:var(--text2);font-family:var(--mono);width:120px;flex-shrink:0">MAT Person ID</span>
-      <input class="iinput" id="lu-mat-id" placeholder="e.g. 12345" style="width:180px" autocomplete="off" oninput="updateLUPreview()">
-      <span style="font-size:10px;color:var(--text3)">Same for both rows</span>
-    </div>
-    <div style="display:flex;align-items:center;gap:10px">
-      <span style="font-size:11px;color:var(--red);font-family:var(--mono);width:120px;flex-shrink:0">Unlink ID</span>
-      <input class="iinput" id="lu-unlink-id" placeholder="Contact ID — incorrect" style="width:180px;border-color:#3a1a1a" autocomplete="off" oninput="updateLUPreview()">
-      <span style="font-size:10px;color:var(--text3)">Does NOT match Invisalign LOB</span>
-    </div>
-    <div style="display:flex;align-items:center;gap:10px">
-      <span style="font-size:11px;color:var(--green);font-family:var(--mono);width:120px;flex-shrink:0">Link ID</span>
-      <input class="iinput" id="lu-link-id" placeholder="Contact ID — correct" style="width:180px;border-color:#1a3a2a" autocomplete="off" oninput="updateLUPreview()">
-      <span style="font-size:10px;color:var(--text3)">Matches correct profile with Invisalign LOB</span>
-    </div>
-  </div>
-
-  <div class="sh"><span class="sh-title">Preview</span></div>
-  <div style="background:var(--bg3);border:1px solid var(--border);border-radius:var(--r);overflow:hidden;margin-bottom:14px">
-    <div style="display:grid;grid-template-columns:130px 180px 70px;background:#1a3060;padding:7px 12px">
-      <span style="font-size:11px;font-weight:500;color:#93c5fd;font-family:var(--mono)">MAT Person</span>
-      <span style="font-size:11px;font-weight:500;color:#93c5fd;font-family:var(--mono)">SFDC Contact ID</span>
-      <span style="font-size:11px;font-weight:500;color:#93c5fd;font-family:var(--mono)">Action</span>
-    </div>
-    <div style="display:grid;grid-template-columns:130px 180px 70px;padding:7px 12px;border-top:1px solid var(--border);background:var(--red-bg)">
-      <span id="prev-mat-1" style="font-size:11px;color:var(--text2);font-family:var(--mono)">—</span>
-      <span id="prev-unlink" style="font-size:11px;color:var(--red);font-family:var(--mono)">—</span>
-      <span style="font-size:11px;color:var(--red);font-family:var(--mono);font-weight:500">Unlink</span>
-    </div>
-    <div style="display:grid;grid-template-columns:130px 180px 70px;padding:7px 12px;border-top:1px solid var(--border);background:var(--green-bg)">
-      <span id="prev-mat-2" style="font-size:11px;color:var(--text2);font-family:var(--mono)">—</span>
-      <span id="prev-link" style="font-size:11px;color:var(--green);font-family:var(--mono)">—</span>
-      <span style="font-size:11px;color:var(--green);font-family:var(--mono);font-weight:500">Link</span>
-    </div>
-  </div>
-
-  <div style="display:flex;gap:10px;align-items:center">
-    <button class="btn-sm p" style="padding:7px 18px" onclick="generateLinkUnlinkExcel()">Generate Excel</button>
-    <span id="lu-status" style="font-size:11px;color:var(--text3);font-family:var(--mono)"></span>
-  </div>
-  <div id="lu-result-bar" style="display:none;margin-top:10px;background:var(--green-bg);border:1px solid #1a3a2a;border-radius:var(--r);padding:8px 14px;font-size:11px;color:var(--green);align-items:center;gap:10px">
-    <svg width="13" height="13" viewBox="0 0 13 13" fill="none"><path d="M2 6.5l3 3L11 3" stroke="#22c55e" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
-    <span id="lu-result-path" style="font-family:var(--mono);flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"></span>
-    <button class="btn-sm" style="border-color:var(--green);color:var(--green);flex-shrink:0" onclick="openLUFolder()">Open in Explorer</button>
-  </div>
-</div>
-
-
-
-
 
 
 <!-- ══════════════ WAND BUTTONS ══════════════ -->
@@ -2761,6 +2757,7 @@ function applyTsLayout(isTs) {
     if (outcomeRow && fuWrap) outcomeRow.appendChild(fuWrap);
   }
   rmaUpdateVisibility();
+  flCatalogShortcutUpdateVisibility();
 }
 
 // FL = Front Line: hide advanced tools (registry, kill, clean install)
@@ -2804,7 +2801,7 @@ function applyRole(role){
   // Nav items hidden from FL (TS/ESC only)
   var flHide  = ['nav-kill','nav-cleaninstall','nav-registry','nav-eventviewer',
                  'nav-networking','nav-devmanager','nav-logcollector','nav-swdownload','icon-networking',
-                 'nav-orderparts','chip-bat-rep',
+                 'nav-orderparts',
                  'qa-outcomes-toggle'];
   // Nav items only for ESC (hidden from FL and TS)
   var escOnly = ['qa-outcomes-toggle'];
@@ -2857,57 +2854,6 @@ function applyRole(role){
       qaToggleOutcomes();
     }
   }
-}
-
-// Link/Unlink live preview
-['lu-mat-id','lu-unlink-id','lu-link-id'].forEach(function(id){
-  var el=document.getElementById(id);
-  if(el)el.addEventListener('input',updateLUPreview);
-});
-function updateLUPreview(){
-  var mat=document.getElementById('lu-mat-id').value||'—';
-  var unl=document.getElementById('lu-unlink-id').value||'—';
-  var lnk=document.getElementById('lu-link-id').value||'—';
-  document.getElementById('prev-mat-1').textContent=mat;
-  document.getElementById('prev-mat-2').textContent=mat;
-  document.getElementById('prev-unlink').textContent=unl;
-  document.getElementById('prev-link').textContent=lnk;
-}
-
-async function generateLinkUnlinkExcel(){
-  var mat=document.getElementById('lu-mat-id').value.trim();
-  var unl=document.getElementById('lu-unlink-id').value.trim();
-  var lnk=document.getElementById('lu-link-id').value.trim();
-  var agent=document.getElementById('in-agent').value.trim();
-  if(!mat||!unl||!lnk){
-    document.getElementById('lu-status').textContent='⚠ Fill in MAT Person ID, Unlink Contact ID, and Link Contact ID';
-    document.getElementById('lu-status').style.color='var(--amber)';
-    return;
-  }
-  document.getElementById('lu-status').textContent='Generating...';
-  document.getElementById('lu-status').style.color='var(--text3)';
-  try{
-    var r=await pyApi('generate_link_unlink_excel',{mat:mat,unlink:unl,link:lnk,agent:agent});
-    if(r&&r.status==='ok'){
-      document.getElementById('lu-status').textContent='✓ Excel generated';
-      document.getElementById('lu-status').style.color='var(--green)';
-      document.getElementById('lu-result-path').textContent=r.data.path;
-      document.getElementById('lu-result-bar').style.display='flex';
-      logAction('Generated Link/Unlink Excel — MAT: '+mat+' • Unlink: '+unl+' • Link: '+lnk);
-    } else {
-      document.getElementById('lu-status').textContent='✗ '+(r?r.msg:'Error generating file');
-      document.getElementById('lu-status').style.color='var(--red)';
-    }
-  } catch(e){
-    document.getElementById('lu-status').textContent='✗ '+e.message;
-    document.getElementById('lu-status').style.color='var(--red)';
-  }
-}
-
-var _luFolderPath='';
-async function openLUFolder(){
-  var path=document.getElementById('lu-result-path').textContent;
-  if(window.pywebview)await window.pywebview.api.open_woa_collage_folder(path);
 }
 
 // ── Wand tab switcher ──────────────────────────────────────
@@ -3328,6 +3274,20 @@ function toggleSnField(model) {
   }
 }
 
+// #in-wand-sn is readonly (see sn-wrap markup), so the global dblclick-copy
+// listener skips it on purpose (it excludes el.readOnly) — this is its own
+// dedicated copy handler, same "flash then revert" feedback as that
+// listener gives every other field.
+function copyWandSn(el) {
+  var val = (el.value || '').trim();
+  if (!val) return;
+  navigator.clipboard.writeText(val).then(function() {
+    var prevColor = el.style.color;
+    el.style.color = 'var(--green)';
+    setTimeout(function() { el.style.color = prevColor; }, 500);
+  });
+}
+
 // Office PC has no scanner, so Reason is its whole issue-selection bar
 // (no Specific Reason list, no MAT lookup) — everything below keeps the
 // native <select> as the source of truth, same as every other reason
@@ -3347,9 +3307,9 @@ var OFFICE_PC_REASONS = [
 function applyOfficePcMode(model) {
   var isPC = model === 'Office PC';
 
-  var row1 = document.getElementById('intake-row1');
-  if (row1) row1.style.gridTemplateColumns = isPC ? '155px 1px 1fr' : '241px 155px 1px 155px';
-
+  // intake-row1 is flex, not grid — hiding sn-wrap (via toggleSnField)
+  // already collapses its space with no leftover gap, no manual column
+  // resize needed here.
   var connWrap = document.getElementById('conn-wrap');
   if (connWrap) connWrap.style.display = isPC ? 'none' : 'flex';
 
@@ -4103,13 +4063,14 @@ function matApplyData(d) {
       }
     }
 
-    // Package still valid (expiry date is in the future)? Auto-mark the
-    // Warranty status as Active on a replacement ticket — but never
-    // overwrite a status the agent already picked themselves.
+    // Scanner itself active AND its package still valid (expiry date in
+    // the future)? Auto-mark the Warranty status as Active on a
+    // replacement ticket — but never overwrite a status the agent already
+    // picked themselves.
     if (d.sw_expiry) {
       var expiryDate = new Date(d.sw_expiry);
       var reasonNow  = (document.getElementById('in-reason') || {}).value || '';
-      if (!isNaN(expiryDate.getTime()) && expiryDate > new Date() &&
+      if (d.status === 'Active' && !isNaN(expiryDate.getTime()) && expiryDate > new Date() &&
           REPLACEMENT_REASONS.indexOf(reasonNow) !== -1) {
         var warrantySel = document.getElementById('in-warranty');
         if (warrantySel && !warrantySel.value) {
@@ -4439,6 +4400,24 @@ function setUiSize(mode, skipSave) {
   document.documentElement.classList.remove('size-medium', 'size-large');
   if (mode === 'medium' || mode === 'large') document.documentElement.classList.add(mode === 'medium' ? 'size-medium' : 'size-large');
   if (!skipSave) localStorage.setItem('itero_size', mode);
+
+  // Medium/Large zoom the intake bar via CSS `zoom`, which enlarges every
+  // box but not the window itself — row1 (Scanner+Wand, Model, Warranty,
+  // search button) no longer fits and the search button's margin-left:auto
+  // strands it alone against the window edge while Warranty wraps onto its
+  // own orphan line. Moving the search button down into row2 (next to
+  // Reason/Specific reason/Subject, which has slack to give up) frees the
+  // room Warranty needs to stay on row1, between Model and the edge.
+  var connWrap = document.getElementById('conn-wrap');
+  var row1     = document.getElementById('intake-row1');
+  var row2     = document.getElementById('intake-row2');
+  if (connWrap && row1 && row2) {
+    if (mode === 'medium' || mode === 'large') {
+      row2.appendChild(connWrap);
+    } else if (connWrap.parentElement !== row1) {
+      row1.appendChild(connWrap);
+    }
+  }
   var nb = document.getElementById('size-normal-btn');
   var mb = document.getElementById('size-medium-btn');
   var lb = document.getElementById('size-large-btn');
@@ -4833,7 +4812,12 @@ function resetDocFields(){
   // also reset intake bar fields (keep agent, clear case/serial/model/reason)
   var iids=['in-serial','in-reason','in-wand-sn'];
   iids.forEach(function(id){var e=document.getElementById(id);if(e)e.value='';});
-  var ms=document.getElementById('in-model');if(ms)ms.value='';
+  // Scanning a Serial previously narrows this <select>'s own options down
+  // to that scanner's possible models (see snFillModelDropdown) — just
+  // clearing .value leaves that narrowed option list in place, so the next
+  // ticket could only pick from the PREVIOUS scanner's models. Rebuild the
+  // full option list, not just the selected value.
+  var ms=document.getElementById('in-model');if(ms)snResetModelDropdown(ms);
   toggleSnField('');
   applyOfficePcMode(''); // undoes Office PC's row1/conn-wrap layout and restores the normal Reason list
   matReset();
@@ -5654,27 +5638,18 @@ window.addEventListener('DOMContentLoaded', function() {
   ro.observe(document.documentElement);
   _applyResponsive(window.innerWidth);
 
-  // Titlebar drag — fallback for when -webkit-app-region:drag isn't handled natively
-  var _tbDrag = {on: false, lx: 0, ly: 0, busy: false};
+  // Titlebar drag — fallback for when -webkit-app-region:drag isn't handled
+  // natively. One call on mousedown hands the whole drag off to Windows'
+  // own move loop (see win_start_drag) instead of repainting the window
+  // from Python on every mousemove, which was crashing the app on drag.
   var tb = document.querySelector('.titlebar');
   if (tb) {
     tb.addEventListener('mousedown', function(e) {
       if (e.button !== 0 || e.target.closest('button,a,input,select')) return;
-      _tbDrag.on = true; _tbDrag.lx = e.screenX; _tbDrag.ly = e.screenY;
       e.preventDefault();
+      if (window.pywebview) window.pywebview.api.win_start_drag();
     });
   }
-  document.addEventListener('mousemove', function(e) {
-    if (!_tbDrag.on || _tbDrag.busy) return;
-    var dx = e.screenX - _tbDrag.lx, dy = e.screenY - _tbDrag.ly;
-    if (!dx && !dy) return;
-    _tbDrag.lx = e.screenX; _tbDrag.ly = e.screenY;
-    if (window.pywebview) {
-      _tbDrag.busy = true;
-      window.pywebview.api.win_move(dx, dy).then(function() { _tbDrag.busy = false; });
-    }
-  });
-  document.addEventListener('mouseup', function() { _tbDrag.on = false; _tbDrag.busy = false; });
 }, {once: true});
 
 // Window size lock toggle
@@ -5746,81 +5721,145 @@ checkSlfddModelCompat();
 // PARTS CATALOG
 // ═══════════════════════════════════════════════════
 
-// ── Order Parts — regular PN catalog, keyed by the exact #in-model value ──
-var PARTS_BY_MODEL = {
-  'Lumina - Cart': [
-    ['213353','Lumina Wand'],['213356','Lumina Cart DOA'],['217590','Lumina Cart PPC'],
-    ['211375','Cart Battery'],['211583','Plus Wheelstand'],['211584','Sleeve Basket'],
-    ['211585','Main Handle'],['211587','Upper Handle'],['213350','Lumina Cart Cradle'],
-    ['217595','Lumina Wand Cable'],['219920','Main Power Cable'],['103524','Main Handle Screw'],
-    ['211586','Plus Allen Key Set'],['211568','5D Plus Cable Snaps'],['211738','Webcam C980 Pro'],
-    ['213533','Lumina Protective Sleeve'],['215470','Lumina Scanning Sleeves'],['223278','Plus Screws Kit']
+// ── Order Parts — full catalog, keyed by the model family exactly as given.
+// Parts are intentionally repeated across families when they're shared
+// hardware (e.g. "Webcam - C980 Pro") — no de-duplication across models.
+var ORDER_PARTS_RAW = {
+  'Element 2': [
+    ['Element Wand', '108540'], ['E2 PPC', '202645'], ['E2 DOA', '202933'],
+    ['PS White cover', '202117'], ['Handle Gray Cover', '202304'], ['Cradle', '202329'],
+    ['Power Supply', '202641'], ['E2 & E2 5D Battery', '202776'], ['PS Metal Bracket', '204853'],
+    ['Element Wand Cable', '205918'], ['E2 & E2 5D CA Wheel Stand', '205978'], ['Main Power Cable', '219920'],
+    ['Strain Relief, Main Power Cable', '108331'], ['8mm Allen Wrench', '108479'], ['Knurled Grip Knob', '108651'],
+    ['Protective Sleeve', '109170'], ['Castor Wheel', '109233'], ['Front Ending Cap', '109765'],
+    ['Webcam - C505E', '212233'], ['iTero Element 2S Disposable Sleeves Box', '217596']
   ],
-  'Lumina Pro - Cart': [
-    ['217590','Lumina Cart PPC'],['221925','Lumina Pro Wand US'],['221955','Lumina Pro Wand CA'],
-    ['221971','Lumina Pro DOA US'],['211375','Cart Battery'],['211583','Plus Wheelstand'],
-    ['211584','Sleeve Basket'],['211585','Main Handle'],['211587','Upper Handle'],
-    ['213350','Lumina Cart Cradle'],['217595','Lumina Wand Cable'],['219920','Main Power Cable'],
-    ['103524','Main Handle Screw'],['211586','Plus Allen Key Set'],['211568','5D Plus Cable Snaps'],
-    ['211738','Webcam C980 Pro'],['213533','Lumina Protective Sleeve'],['215470','Lumina Scanning Sleeves'],
-    ['221922','Lumina Pro Barrier Sleeves US'],['223278','Plus Screws Kit']
+  'Element 2 5D': [
+    ['E2 5D CA DOA', '206517'], ['E2 5D CA PPC', '206954'], ['5D Wand', '206955'],
+    ['E2 5D US DOA', '209139'], ['E2 5D US PPC', '210810'], ['PS White cover', '202117'],
+    ['Handle Gray Cover', '202304'], ['Power Supply', '202641'], ['E2 & E2 5D Battery', '202776'],
+    ['PS Metal Bracket', '204853'], ['E2 & E2 5D CA Wheel Stand', '205978'], ['E2 5D CA Cradle', '207275'],
+    ['5D Wand Cable', '207278'], ['E2 5D US Wheel Stand', '209138'], ['E2 5D US Cradle', '209178'],
+    ['Main Power Cable', '219920'], ['Strain Relief, Main Power Cable', '108331'], ['8mm Allen Wrench', '108479'],
+    ['Knurled Grip Knob', '108651'], ['Protective Sleeve', '109170'], ['Castor Wheel', '109233'],
+    ['Plus US Wand Barrier Sleeves', '209174'], ['Webcam - C505E', '212233'],
+    ['iTero Element 2S Disposable Sleeves Box', '217596']
   ],
-  'Lumina - Mobile': [
-    ['213353','Lumina Wand'],['213783','Lumina Mobile DOA'],['217591','Lumina Mini PPC'],
-    ['211373','Mobile PS w/ Short Cable'],['211374','Mobile Battery'],['211582','Mobile Cradle'],
-    ['211574','Mobile PS w/ Extended Cable'],['211775','Mobile Handle Replacement Kit'],
-    ['213351','Lumina Mobile Cradle'],['217595','Lumina Wand Cable'],['219920','Main Power Cable'],
-    ['211738','Webcam C980 Pro'],['213533','Lumina Protective Sleeve'],['215470','Lumina Scanning Sleeves']
+  'Flex & Flex 5D': [
+    ['Element Wand', '108540'], ['Flex Hub', '202926'], ['Flex DOA', '202964'],
+    ['Flex 5D DOA', '206160'], ['5D Wand', '206955'], ['5D Flex & 5D Plus LC HUB', '207276'],
+    ['Main Power Cable', '202924'], ['USB Type A Male to Male', '202925'], ['Flex Cradle', '202927'],
+    ['Element Wand Cable', '205918'], ['5D Wand Cable', '207278'], ['Protective Sleeve', '109170'],
+    ['Front Ending Cap', '109765'], ['Plus US Wand Barrier Sleeves', '209174'], ['Webcam - C505E', '212233'],
+    ['iTero Element 2S Disposable Sleeves Box', '217596']
   ],
-  'Lumina Pro - Mobile': [
-    ['217591','Lumina Mini PPC'],['221925','Lumina Pro Wand US'],['221955','Lumina Pro Wand CA'],
-    ['211373','Mobile PS w/ Short Cable'],['211374','Mobile Battery'],['211582','Mobile Cradle'],
-    ['211574','Mobile PS w/ Extended Cable'],['211775','Mobile Handle Replacement Kit'],
-    ['213351','Lumina Mobile Cradle'],['217595','Lumina Wand Cable'],['219920','Main Power Cable'],
-    ['211738','Webcam C980 Pro'],['213533','Lumina Protective Sleeve'],['215470','Lumina Scanning Sleeves'],
-    ['221922','Lumina Pro Barrier Sleeves US']
+  '5D Plus & Lite LC': [
+    ['5D Flex & 5D Plus LC HUB', '207276'], ['5D Plus CA Wand', '212260'], ['5D Plus US Wand', '212261'],
+    ['5D Plus Lite Wand', '212355'], ['Dell Laptop', '216297'], ['5D US Plus LC DOA', '216533'],
+    ['5D CA Plus LC DOA', '218534'], ['Main Power Cable', '202924'], ['USB Type A Male to Male', '202925'],
+    ['5D Plus LC Cradle', '207274'], ['5D Wand Cable', '207278'], ['Plus US Wand Barrier Sleeves', '209174'],
+    ['iTero Element 2S Disposable Sleeves Box', '217596']
+  ],
+  '5D Plus & Lite Cart': [
+    ['5D Plus CA Wand', '212260'], ['5D Plus US Wand', '212261'], ['5D Plus PPC', '212265'],
+    ['5D Plus CA DOA', '212269'], ['5D Plus US DOA', '212270'], ['5D Plus Lite DOA', '212354'],
+    ['5D Plus Lite Wand', '212355'], ['5D Wand Cable', '207278'], ['Cart Battery', '211375'],
+    ['Cart Cradle', '211561'], ['Plus Wheelstand', '211563'], ['Sleeve Basket', '211564'],
+    ['Main Handle', '211565'], ['Upper Handle', '211567'], ['Main Power Cable', '219920'],
+    ['Main Handle Screw', '103524'], ['Protective Sleeve', '109170'], ['Plus US Wand Barrier Sleeves', '209174'],
+    ['Plus US Wand Vent Cover', '209175'], ['Plus Allen Key Set', '211566'], ['5D Plus Cable Snaps', '211568'],
+    ['Webcam - C980 Pro', '211738'], ['iTero Element 2S Disposable Sleeves Box', '217596'],
+    ['Plus Screws Kit', '223278']
+  ],
+  '5D Plus & Lite Mobile': [
+    ['5D Plus Mobile CA DOA', '211491'], ['5D Plus Mobile US DOA', '211492'], ['5D Plus Mobile Lite DOA', '211899'],
+    ['5D Plus CA Wand', '212260'], ['5D Plus US Wand', '212261'], ['5D Plus Mini PPC', '212266'],
+    ['5D Plus Lite Wand', '212355'], ['5D Wand Cable', '207278'], ['Mobile PS w/ Short Cable', '211373'],
+    ['Mobile Battery', '211374'], ['Mobile Cradle', '211562'], ['Mobile PS w/ Extended Cable', '211574'],
+    ['Mobile Handle Replacement Kit', '211775'], ['Main Power Cable', '219920'], ['Protective Sleeve', '109170'],
+    ['Plus US Wand Barrier Sleeves', '209174'], ['Plus US Wand Vent Cover', '209175'],
+    ['Webcam - C980 Pro', '211738'], ['iTero Element 2S Disposable Sleeves Box', '217596']
+  ],
+  'Lumina Cart': [
+    ['Lumina Wand', '213353'], ['Lumina Cart DOA', '213356'], ['Lumina Cart PPC', '217590'],
+    ['Cart Battery', '211375'], ['Plus Wheelstand', '211563'], ['Sleeve Basket', '211564'],
+    ['Main Handle', '211565'], ['Upper Handle', '211567'], ['Lumina Cart Cradle', '213350'],
+    ['Lumina Wand Cable', '217595'], ['Main Power Cable', '219920'], ['Main Handle Screw', '103524'],
+    ['Plus Allen Key Set', '211566'], ['5D Plus Cable Snaps', '211568'], ['Webcam - C980 Pro', '211738'],
+    ['Lumina Protective Sleeve', '213533'], ['Lumina Scanning Sleeves', '215470'], ['Plus Screws Kit', '223278']
+  ],
+  'Lumina Cart Pro': [
+    ['Lumina Cart PPC', '217590'], ['Lumina Pro Wand US', '221925'], ['Lumina Pro Wand CA', '221955'],
+    ['Lumina Pro DOA US', '221971'], ['Cart Battery', '211375'], ['Plus Wheelstand', '211563'],
+    ['Sleeve Basket', '211564'], ['Main Handle', '211565'], ['Upper Handle', '211567'],
+    ['Lumina Cart Cradle', '213350'], ['Lumina Wand Cable', '217595'], ['Main Power Cable', '219920'],
+    ['Main Handle Screw', '103524'], ['Plus Allen Key Set', '211566'], ['5D Plus Cable Snaps', '211568'],
+    ['Webcam - C980 Pro', '211738'], ['Lumina Protective Sleeve', '213533'], ['Lumina Scanning Sleeves', '215470'],
+    ['Lumina Pro Barrier Sleeves US', '221922'], ['Plus Screws Kit', '223278']
+  ],
+  'Lumina Mobile': [
+    ['Lumina Wand', '213353'], ['Lumina Mobile DOA', '213783'], ['Lumina Mini PPC', '217591'],
+    ['Mobile PS w/ Short Cable', '211373'], ['Mobile Battery', '211374'], ['Mobile Cradle', '211562'],
+    ['Mobile PS w/ Extended Cable', '211574'], ['Mobile Handle Replacement Kit', '211775'],
+    ['Lumina Mobile Cradle', '213351'], ['Lumina Wand Cable', '217595'], ['Main Power Cable', '219920'],
+    ['Webcam - C980 Pro', '211738'], ['Lumina Protective Sleeve', '213533'], ['Lumina Scanning Sleeves', '215470']
+  ],
+  'Lumina Mobile Pro': [
+    ['Lumina Mini PPC', '217591'], ['Lumina Pro Wand US', '221925'], ['Lumina Pro Wand CA', '221955'],
+    ['Mobile PS w/ Short Cable', '211373'], ['Mobile Battery', '211374'], ['Mobile Cradle', '211562'],
+    ['Mobile PS w/ Extended Cable', '211574'], ['Mobile Handle Replacement Kit', '211775'],
+    ['Lumina Mobile Cradle', '213351'], ['Lumina Wand Cable', '217595'], ['Main Power Cable', '219920'],
+    ['Webcam - C980 Pro', '211738'], ['Lumina Protective Sleeve', '213533'], ['Lumina Scanning Sleeves', '215470'],
+    ['Lumina Pro Barrier Sleeves US', '221922']
   ],
   'Lumina PC': [
-    ['217822','Lumina PC Interface Box'],['223114','Lumina PC Wand'],['217595','Lumina Wand Cable'],
-    ['223258','Lumina PC PSU'],['226072','Cradle'],['226100','USB C Cable']
+    ['Lumina PC Interface Box', '217622'], ['Lumina PC Wand', '223114'], ['Lumina Wand Cable', '217595'],
+    ['Lumina PC PSU', '223258'], ['Cradle', '226072'], ['USB C Cable', '226100']
   ]
 };
 
-// ── Partial DOA parts — "Partial" is part of the stored name per request ──
-var PARTIAL_DOA_PARTS = [
-  {pn:'226086', name:'Partial iTero PPC DOA, 5DP Cart',          compat:'5D Plus cart'},
-  {pn:'226088', name:'Partial iTero PPC DOA, 5DP Mobile',        compat:'5D Plus Mobile'},
-  {pn:'226085', name:'Partial iTero Wand DOA, 5D Plus',          compat:'5D Plus'},
-  {pn:'226087', name:'Partial iTero Wand DOA, 5D Plus US',       compat:'5D Plus'},
-  {pn:'226089', name:'Partial iTero Wand DOA, 5DP US LITE',      compat:'5D Plus'},
-  {pn:'226083', name:'Partial iTero Wand DOA, Lumina',           compat:'Lumina'},
-  {pn:'226084', name:'Partial iTero PPC DOA, Lumina',            compat:'Lumina Cart'},
-  {pn:'226091', name:'Partial iTero Wand DOA, Lumina Pro',       compat:'Lumina'},
-  {pn:'226093', name:'Partial iTero Wand DOA, Lumina Pro US',    compat:'Lumina Cart'},
-  {pn:'226092', name:'Partial iTero PPC DOA, Lumina Pro',        compat:'Lumina Cart'},
-  {pn:'226090', name:'Partial iTero PPC DOA, Lumina Mobile',     compat:'Lumina Mobile'},
-  {pn:'226094', name:'Partial iTero PPC DOA, Lumina Pro Mobile', compat:'Lumina Mobile'},
-  {pn:'228529', name:'Partial iTero Wand DOA, Lumina PC conf',   compat:'Lumina PC configuration'}
-];
-
-// Compatible-Products label (as given) → actual #in-model dropdown values
-var DOA_COMPAT_TO_MODELS = {
-  '5D Plus cart':            ['5D Plus - Cart','5D Plus Lite - Cart'],
-  '5D Plus Mobile':          ['5D Plus - Mobile','5D Plus Lite - Mobile'],
-  '5D Plus':                 ['5D Plus - Cart','5D Plus Lite - Cart','5D Plus - Mobile','5D Plus Lite - Mobile'],
-  'Lumina':                  ['Lumina - Cart','Lumina Pro - Cart','Lumina - Mobile','Lumina Pro - Mobile'],
-  'Lumina Cart':             ['Lumina - Cart','Lumina Pro - Cart'],
-  'Lumina Mobile':           ['Lumina - Mobile','Lumina Pro - Mobile'],
-  'Lumina PC configuration': ['Lumina PC']
+// Exact #in-model dropdown value → which ORDER_PARTS_RAW family it pulls from.
+// Families are shared hardware lines (e.g. Flex and 5D Flex use the same
+// parts list), so several model values can point at the same family.
+var ORDER_PARTS_MODEL_TO_FAMILY = {
+  'Element 2':             'Element 2',
+  'Element 2 5D':           'Element 2 5D',
+  'Flex':                   'Flex & Flex 5D',
+  '5D Flex':                'Flex & Flex 5D',
+  '5D Plus LC':             '5D Plus & Lite LC',
+  '5D Plus Lite LC':        '5D Plus & Lite LC',
+  '5D Plus - Cart':         '5D Plus & Lite Cart',
+  '5D Plus Lite - Cart':    '5D Plus & Lite Cart',
+  '5D Plus - Mobile':       '5D Plus & Lite Mobile',
+  '5D Plus Lite - Mobile':  '5D Plus & Lite Mobile',
+  'Lumina - Cart':          'Lumina Cart',
+  'Lumina Pro - Cart':      'Lumina Cart Pro',
+  'Lumina - Mobile':        'Lumina Mobile',
+  'Lumina Pro - Mobile':    'Lumina Mobile Pro',
+  'Lumina PC':              'Lumina PC'
 };
 
 function _orderPartsForModel(model) {
-  var out = (PARTS_BY_MODEL[model] || []).map(function(p){ return {pn:p[0], name:p[1]}; });
-  PARTIAL_DOA_PARTS.forEach(function(p) {
-    var models = DOA_COMPAT_TO_MODELS[p.compat] || [];
-    if (models.indexOf(model) !== -1) out.push({pn:p.pn, name:p.name});
-  });
-  return out;
+  var family = ORDER_PARTS_MODEL_TO_FAMILY[model];
+  var raw = ORDER_PARTS_RAW[family] || [];
+  return raw.map(function(t){ return {name: t[0], pn: t[1]}; });
+}
+
+// Wand/PPC always float to the top, then Battery/Wheelstand, then everything
+// else in its original catalog order (stable sort).
+function _orderPartCategory(name) {
+  if (/\b(wand|ppc)\b/i.test(name)) return 0;
+  if (/battery|wheel ?stand/i.test(name)) return 1;
+  return 2;
+}
+function _orderPartsSorted(parts) {
+  return parts
+    .map(function(p, i){ return {p: p, i: i}; })
+    .sort(function(a, b){
+      var ca = _orderPartCategory(a.p.name), cb = _orderPartCategory(b.p.name);
+      return ca !== cb ? ca - cb : a.i - b.i;
+    })
+    .map(function(x){ return x.p; });
 }
 
 // Small animated SVG icon per part category — built in code, no image files.
@@ -5871,11 +5910,35 @@ function _orderPartIconSvg(name) {
   return '<svg width="22" height="22" viewBox="0 0 24 24" fill="none">' + svg + '</svg>';
 }
 
+// Holds whatever is queued for the NEXT clipboard write. A plain click
+// starts a fresh one-part block; a Ctrl/Cmd+click keeps appending onto it
+// so several parts can be pasted together as one block. Resets the moment a
+// non-Ctrl click starts a new block.
+var _orderPartsClipboard = []; // [{pn, name, rowEl}]
+
+function _orderPartsClipboardText(sn) {
+  var lines = ['Parts Request | iTero Order Product Details',
+               'Part(s) could not be requested normally:',
+               'Asset SN: ' + sn];
+  _orderPartsClipboard.forEach(function(it) {
+    lines.push('Product code: ' + it.pn + ' | Product name: ' + it.name + ' | Quantity: 1');
+  });
+  return lines.join('\n');
+}
+
+function _orderPartRowSetSelected(rowEl, selected) {
+  if (!rowEl) return;
+  rowEl._selected = selected;
+  rowEl.style.borderColor = selected ? 'var(--teal)' : rowEl._restBorder;
+}
+
 // Copies the parts-request clipboard template for one catalog row — but only
 // after confirming the part's group model actually matches the model set in
 // the intake bar. Different models share incompatible connectors/PNs, so a
 // mismatched copy would send the wrong part number on the ticket.
-function copyOrderPart(pn, name, partModel) {
+// Hold Ctrl/Cmd while clicking to keep adding parts onto the same clipboard
+// block instead of starting a new one-part block.
+function copyOrderPart(pn, name, partModel, rowEl, badgeEl, evt) {
   var currentModel = ((document.getElementById('in-model') || {}).value || '').trim();
 
   if (!currentModel) {
@@ -5887,26 +5950,57 @@ function copyOrderPart(pn, name, partModel) {
     return;
   }
 
+  var isCtrl = !!(evt && (evt.ctrlKey || evt.metaKey));
+  if (!isCtrl) {
+    _orderPartsClipboard.forEach(function(it) {
+      if (it.rowEl && it.rowEl !== rowEl) _orderPartRowSetSelected(it.rowEl, false);
+    });
+    _orderPartsClipboard = [];
+  }
+  if (!_orderPartsClipboard.some(function(it){ return it.pn === pn; })) {
+    _orderPartsClipboard.push({pn: pn, name: name, rowEl: rowEl});
+  }
+
   var sn = ((document.getElementById('in-serial') || {}).value || '').trim() || '—';
-  var txt = 'Parts Request | iTero Order Product Details\n' +
-            'Part(s) could not be requested normally:\n' +
-            'Asset SN: ' + sn + '\n' +
-            'Product code: ' + pn + ' | Product name: ' + name + ' | Quantity: 1';
-  copyText(txt);
-  logAction('Copied parts-request template — ' + pn + ' (' + name + ')');
+  var txt = _orderPartsClipboardText(sn);
+
+  if (!navigator.clipboard) return;
+  navigator.clipboard.writeText(txt).then(function() {
+    var n = _orderPartsClipboard.length;
+    logAction('Copied parts-request template — ' + n + ' part(s), latest ' + pn + ' (' + name + ')');
+    _orderPartRowSetSelected(rowEl, true);
+
+    // On-row feedback so clicking a part always gives a visible confirmation,
+    // not just a line in the (often-hidden) terminal log.
+    if (rowEl && badgeEl) {
+      badgeEl.textContent = n > 1 ? ('✓ Copied (' + n + ')') : '✓ Copied';
+      badgeEl.style.opacity = '1';
+      clearTimeout(badgeEl._fadeTimer);
+      badgeEl._fadeTimer = setTimeout(function() { badgeEl.style.opacity = '0'; }, 1400);
+    } else {
+      appendCmd('dim', '[Copied: ' + pn + ' — ' + name + ']');
+    }
+  });
 }
 
-// Model groups shown in the standalone Order Parts catalog, in display order
+// Model groups shown in the standalone Order Parts catalog, in the same
+// order as the #in-model dropdown (minus Office PC, which has no parts).
 var ORDER_PARTS_GROUPS = [
-  {model: '5D Plus - Cart',      label: '5D Plus - Cart'},
-  {model: '5D Plus Lite - Cart', label: '5D Plus Lite - Cart'},
-  {model: 'Lumina - Cart',       label: 'Lumina Cart'},
-  {model: 'Lumina Pro - Cart',   label: 'Lumina Cart Pro'},
-  {model: '5D Plus - Mobile',      label: '5D Plus - Mobile'},
-  {model: '5D Plus Lite - Mobile', label: '5D Plus Lite - Mobile'},
-  {model: 'Lumina - Mobile',     label: 'Lumina Mobile'},
-  {model: 'Lumina Pro - Mobile', label: 'Lumina Mobile Pro'},
-  {model: 'Lumina PC',           label: 'Lumina PC (Starter y Advanced)'}
+  {model: 'Element 2',            label: 'Element 2'},
+  {model: 'Element 2 5D',         label: 'Element 2 5D'},
+  {model: '5D Plus - Cart',       label: '5D Plus - Cart'},
+  {model: '5D Plus Lite - Cart',  label: '5D Plus Lite - Cart'},
+  {model: 'Lumina - Cart',        label: 'Lumina Cart'},
+  {model: 'Lumina Pro - Cart',    label: 'Lumina Cart Pro'},
+  {model: '5D Plus - Mobile',       label: '5D Plus - Mobile'},
+  {model: '5D Plus Lite - Mobile',  label: '5D Plus Lite - Mobile'},
+  {model: 'Lumina - Mobile',      label: 'Lumina Mobile'},
+  {model: 'Lumina Pro - Mobile',  label: 'Lumina Mobile Pro'},
+  {model: 'Lumina PC',            label: 'Lumina PC (Starter y Advanced)'},
+  {model: 'Flex',                 label: 'Flex'},
+  {model: '5D Flex',              label: '5D Flex'},
+  {model: '5D Plus LC',           label: '5D Plus LC'},
+  {model: '5D Plus Lite LC',      label: '5D Plus Lite LC'}
 ];
 
 var _orderPartsSearch = '';
@@ -5914,15 +6008,21 @@ var _orderPartsSearch = '';
 function _orderPartRowEl(p, groupModel) {
   var currentModel = ((document.getElementById('in-model') || {}).value || '').trim();
   var matches = currentModel === groupModel;
+  var isDOA    = /doa/i.test(p.name);
+  var isSleeve = /sleeve/i.test(p.name);
 
   var row = document.createElement('div');
   row.title = matches
-    ? 'Click to copy the parts-request template'
+    ? 'Click to copy the parts-request template — Ctrl/Cmd+click to add it to the current clipboard block'
     : 'Intake model is "' + (currentModel || '—') + '" — set it to "' + groupModel + '" to request this part';
-  row.style.cssText = 'background:var(--bg3);border:1px solid var(--border);border-radius:var(--r);padding:8px 10px;cursor:pointer;display:flex;align-items:center;gap:10px;transition:border-color .13s' +
+  row._restBorder = isDOA ? 'var(--red)' : 'var(--border)';
+  row._selected = false;
+  row.style.cssText = 'background:var(--bg3);border:1px solid ' + row._restBorder + ';' +
+    (isDOA ? 'border-left:3px solid var(--red);' : '') +
+    'border-radius:var(--r);padding:8px 10px;cursor:pointer;display:flex;align-items:center;gap:10px;transition:border-color .13s' +
     (matches ? '' : ';opacity:.5');
   row.onmouseenter = function(){ this.style.borderColor = matches ? 'var(--blue)' : 'var(--amber)'; };
-  row.onmouseleave = function(){ this.style.borderColor = 'var(--border)'; };
+  row.onmouseleave = function(){ this.style.borderColor = this._selected ? 'var(--teal)' : this._restBorder; };
 
   var iconWrap = document.createElement('div');
   iconWrap.style.cssText = 'flex-shrink:0;width:28px;height:28px;border-radius:50%;background:var(--bg4);display:flex;align-items:center;justify-content:center';
@@ -5935,27 +6035,88 @@ function _orderPartRowEl(p, groupModel) {
   pnEl.textContent = p.pn;
   var nameEl = document.createElement('span');
   nameEl.style.cssText = 'font-size:11.5px;color:var(--text)';
-  nameEl.textContent = p.name;
+  var displayName = p.name.replace(/DOA/g, '<b>DOA</b>');
+  if (isSleeve) {
+    displayName += ' <span style="font-size:8.5px;font-weight:700;letter-spacing:.04em;color:var(--teal);' +
+      'border:1px solid var(--teal);border-radius:3px;padding:0 3px;margin-left:4px;vertical-align:1px">SLEEVE</span>';
+  }
+  nameEl.innerHTML = displayName;
   textWrap.appendChild(pnEl);
   textWrap.appendChild(nameEl);
 
+  var copiedBadge = document.createElement('span');
+  copiedBadge.style.cssText = 'margin-left:auto;flex-shrink:0;font-family:var(--mono);font-size:10px;color:var(--teal);opacity:0;transition:opacity .15s';
+  copiedBadge.textContent = '✓ Copied';
+
   row.appendChild(iconWrap);
   row.appendChild(textWrap);
-  row.onclick = function(){ copyOrderPart(p.pn, p.name, groupModel); };
+  row.appendChild(copiedBadge);
+  row.onclick = function(e){ copyOrderPart(p.pn, p.name, groupModel, row, copiedBadge, e); };
   return row;
 }
 
-// Renders the full catalog, grouped by model, optionally filtered by _orderPartsSearch
+function _orderPartGroupEl(g, parts, expanded) {
+  var section = document.createElement('div');
+  section.style.cssText = 'margin-bottom:10px;border:1px solid var(--border);border-radius:var(--r);overflow:hidden';
+
+  var header = document.createElement('div');
+  header.style.cssText = 'display:flex;align-items:center;gap:8px;padding:9px 12px;cursor:pointer;background:var(--bg3);user-select:none';
+
+  var chevron = document.createElement('span');
+  chevron.style.cssText = 'font-size:9px;color:var(--text3);flex-shrink:0;transition:transform .15s;display:inline-block' +
+    (expanded ? ';transform:rotate(90deg)' : '');
+  chevron.textContent = '▶';
+
+  var title = document.createElement('span');
+  title.style.cssText = 'font-family:var(--mono);font-size:11px;font-weight:600;color:var(--blue);text-transform:uppercase;letter-spacing:.03em;flex:1';
+  title.textContent = g.label;
+
+  var count = document.createElement('span');
+  count.style.cssText = 'font-family:var(--mono);font-size:10px;color:var(--text3)';
+  count.textContent = parts.length + ' part(s)';
+
+  header.appendChild(chevron);
+  header.appendChild(title);
+  header.appendChild(count);
+
+  var body = document.createElement('div');
+  body.style.cssText = 'display:' + (expanded ? 'grid' : 'none') + ';grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:8px;padding:10px';
+  parts.forEach(function(p){ body.appendChild(_orderPartRowEl(p, g.model)); });
+
+  header.onclick = function() {
+    var isOpen = body.style.display !== 'none';
+    body.style.display = isOpen ? 'none' : 'grid';
+    chevron.style.transform = isOpen ? '' : 'rotate(90deg)';
+  };
+
+  section.appendChild(header);
+  section.appendChild(body);
+  return section;
+}
+
+// Renders the full catalog as collapsible per-model sections, optionally
+// filtered by _orderPartsSearch. The section matching the model currently
+// set in the intake bar is moved to the top and starts expanded; every
+// other section starts collapsed (expanded automatically while searching,
+// so matches aren't hidden behind a closed accordion).
 function renderOrderPartsCatalog() {
   var wrap = document.getElementById('order-parts-groups');
   if (!wrap) return;
   wrap.innerHTML = '';
 
   var term = _orderPartsSearch.trim().toLowerCase();
+  var currentModel = ((document.getElementById('in-model') || {}).value || '').trim();
   var totalShown = 0;
 
-  ORDER_PARTS_GROUPS.forEach(function(g) {
-    var parts = _orderPartsForModel(g.model);
+  var ordered = ORDER_PARTS_GROUPS.slice();
+  if (currentModel) {
+    var idx = -1;
+    for (var i = 0; i < ordered.length; i++) { if (ordered[i].model === currentModel) { idx = i; break; } }
+    if (idx > 0) ordered.unshift(ordered.splice(idx, 1)[0]);
+  }
+
+  ordered.forEach(function(g) {
+    var parts = _orderPartsSorted(_orderPartsForModel(g.model));
     if (term) {
       parts = parts.filter(function(p) {
         return p.pn.toLowerCase().indexOf(term) !== -1 || p.name.toLowerCase().indexOf(term) !== -1;
@@ -5964,20 +6125,8 @@ function renderOrderPartsCatalog() {
     if (parts.length === 0) return;
     totalShown += parts.length;
 
-    var section = document.createElement('div');
-    section.style.cssText = 'margin-bottom:20px';
-
-    var header = document.createElement('div');
-    header.style.cssText = 'font-family:var(--mono);font-size:11px;font-weight:600;color:var(--blue);text-transform:uppercase;letter-spacing:.03em;margin-bottom:8px;padding-bottom:6px;border-bottom:1px solid var(--border)';
-    header.textContent = g.label;
-    section.appendChild(header);
-
-    var grid = document.createElement('div');
-    grid.style.cssText = 'display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:8px';
-    parts.forEach(function(p){ grid.appendChild(_orderPartRowEl(p, g.model)); });
-    section.appendChild(grid);
-
-    wrap.appendChild(section);
+    var expanded = term ? true : (g.model === currentModel);
+    wrap.appendChild(_orderPartGroupEl(g, parts, expanded));
   });
 
   var empty = document.getElementById('order-parts-empty');
@@ -7083,6 +7232,50 @@ function rmaUpdateVisibility() {
   }
 }
 
+// ── Order Parts catalog shortcut (Wand/PPC/Part Replacement) ───
+// Lives right next to RMA. Click opens a popup listing the current
+// model's parts, so they can be copied without leaving Documentation.
+function flCatalogShortcutUpdateVisibility() {
+  var reason = (document.getElementById('in-reason') || {}).value || '';
+  var wrap = document.getElementById('fl-catalog-shortcut-wrap');
+  if (wrap) wrap.style.display = REPLACEMENT_REASONS.indexOf(reason) !== -1 ? 'block' : 'none';
+}
+
+function openOrderPartsPopup() {
+  var model = ((document.getElementById('in-model') || {}).value || '').trim();
+  var list  = document.getElementById('order-parts-popup-list');
+  var title = document.getElementById('order-parts-popup-title');
+  var popup = document.getElementById('order-parts-popup');
+  if (!list || !popup) return;
+
+  if (title) title.textContent = model ? (model + ' — Parts') : 'Parts';
+  list.innerHTML = '';
+
+  if (!model) {
+    var warn = document.createElement('div');
+    warn.style.cssText = 'font-family:var(--mono);font-size:11px;color:var(--text3);padding:10px 2px';
+    warn.textContent = 'Select a model in the intake bar first.';
+    list.appendChild(warn);
+  } else {
+    var parts = _orderPartsSorted(_orderPartsForModel(model));
+    if (parts.length === 0) {
+      var none = document.createElement('div');
+      none.style.cssText = 'font-family:var(--mono);font-size:11px;color:var(--text3);padding:10px 2px';
+      none.textContent = 'No parts found for ' + model + '.';
+      list.appendChild(none);
+    } else {
+      parts.forEach(function(p) { list.appendChild(_orderPartRowEl(p, model)); });
+    }
+  }
+
+  popup.style.display = 'flex';
+}
+
+function closeOrderPartsPopup() {
+  var popup = document.getElementById('order-parts-popup');
+  if (popup) popup.style.display = 'none';
+}
+
 // ── Office closing days (For Logistics note) ───────────────────
 // Monday-first order (index 0=Monday..6=Sunday, not JS's native
 // Date.getDay() 0=Sunday) so Saturday and Sunday land next to each other
@@ -7482,24 +7675,40 @@ function qaToggleEdit() {
 // Report tab shows, reusing its render/copy functions so there's only one
 // list to keep in sync with backend.py's matcher (see escReportRenderTemplates).
 var _qaShowingOutcomes = false;
+var _qaOutcomesExpanded = false;
 function qaToggleOutcomes() {
   _qaShowingOutcomes = !_qaShowingOutcomes;
-  var label   = document.getElementById('qa-section-label');
-  var btn     = document.getElementById('qa-outcomes-toggle');
-  var qaRow   = document.getElementById('qa-row');
-  var outRow  = document.getElementById('qa-outcomes-row');
+  var label     = document.getElementById('qa-section-label');
+  var btn       = document.getElementById('qa-outcomes-toggle');
+  var qaRow     = document.getElementById('qa-row');
+  var outHeader = document.getElementById('qa-outcomes-header');
+  var outRow    = document.getElementById('qa-outcomes-row');
+  var caret     = document.getElementById('qa-outcomes-caret');
   if (label) label.textContent = _qaShowingOutcomes ? 'Outcomes List' : 'Quick Actions';
   if (btn) {
     btn.title = _qaShowingOutcomes ? 'Switch back to Quick Actions' : 'Switch to the Outcomes list';
     btn.style.borderColor = _qaShowingOutcomes ? 'var(--blue)' : 'var(--border2)';
     btn.style.color       = _qaShowingOutcomes ? 'var(--blue)' : 'var(--text3)';
   }
-  // 'flex' explicitly, not '' — both rows set display:flex inline in the
-  // markup (not from a CSS class), so clearing it with '' would fall back
-  // to the browser default (block) and stack the pills/chips vertically.
-  if (qaRow)  qaRow.style.display  = _qaShowingOutcomes ? 'none' : 'flex';
-  if (outRow) outRow.style.display = _qaShowingOutcomes ? 'flex' : 'none';
+  if (qaRow)     qaRow.style.display     = _qaShowingOutcomes ? 'none' : 'flex';
+  if (outHeader) outHeader.style.display = _qaShowingOutcomes ? 'flex' : 'none';
+  // Collapsed every time the Outcomes list is switched into — the full pill
+  // list is long enough that leaving it open by default looks messy.
+  _qaOutcomesExpanded = false;
+  if (outRow) outRow.style.display = 'none';
+  if (caret)  caret.style.transform = '';
   if (_qaShowingOutcomes) escReportRenderTemplates('qa-outcomes-row');
+}
+
+function qaOutcomesCollapseToggle() {
+  _qaOutcomesExpanded = !_qaOutcomesExpanded;
+  var row    = document.getElementById('qa-outcomes-row');
+  var caret  = document.getElementById('qa-outcomes-caret');
+  // 'flex' explicitly, not '' — the row sets display:flex inline in the
+  // markup, so clearing it with '' would fall back to the browser default
+  // (block) and stack the pills vertically.
+  if (row)   row.style.display = _qaOutcomesExpanded ? 'flex' : 'none';
+  if (caret) caret.style.transform = _qaOutcomesExpanded ? 'rotate(90deg)' : '';
 }
 
 var QA_SNIPPET_TARGETS = {
@@ -8103,15 +8312,22 @@ function reasonChanged() {
     reorderRefreshTrigger('in-reason-sub');
   }
 
+  // Warranty stays visible (not display:none) even outside Wand/PPC/Part
+  // Replacement, just as a disabled/grayed-out box — it holds its spot in
+  // the scanner line instead of leaving empty space when it disappears.
   var isReplacement  = REPLACEMENT_REASONS.indexOf(reason) !== -1;
-  var warrantyWrap = document.getElementById('in-warranty-wrap');
   var warrantySel  = document.getElementById('in-warranty');
-  if (warrantyWrap) warrantyWrap.style.display = isReplacement ? '' : 'none';
-  if (warrantySel && !isReplacement) warrantySel.value = '';
+  if (warrantySel) {
+    warrantySel.disabled = !isReplacement;
+    warrantySel.style.opacity = isReplacement ? '1' : '.4';
+    warrantySel.style.cursor = isReplacement ? '' : 'not-allowed';
+    if (!isReplacement) warrantySel.value = '';
+  }
 
   _flSelectedKb = null;
   _flKbManuallyAdded = false;
   rmaUpdateVisibility();
+  flCatalogShortcutUpdateVisibility();
   flSyncFromIntake();
 }
 
@@ -8544,14 +8760,11 @@ function flDescToggle(forceOpen) {
 function flCopyDescBar() {
   var el   = document.getElementById('fl-out-desc');
   var hint = document.getElementById('fl-desc-copy-hint');
-  var bar  = document.getElementById('fl-desc-header');
   if (!el || el.textContent === '—') return;
   navigator.clipboard.writeText(el.textContent).then(function() {
     if (hint) { hint.textContent = 'Copied'; hint.style.color = 'var(--green)'; }
-    if (bar)  { bar.style.borderColor = 'var(--green)'; }
     setTimeout(function() {
       if (hint) { hint.textContent = 'Copy'; hint.style.color = ''; }
-      if (bar)  { bar.style.borderColor = ''; }
     }, 1600);
   });
 }

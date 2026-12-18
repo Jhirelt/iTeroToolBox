@@ -131,9 +131,6 @@ class ToolboxAPI:
     def open_woa_collage(self, agent_email=""):
         return backend.open_woa_collage(agent_email)
 
-    def generate_link_unlink_excel(self, data):
-        return backend.generate_link_unlink_excel(data)
-
     def esc_report_export(self, entries=None, agent_name=""):
         return backend.esc_report_export(entries or [], agent_name)
 
@@ -305,21 +302,48 @@ class ToolboxAPI:
             pass
         return json.dumps({"status": "ok"})
 
-    def win_move(self, dx, dy):
+    def win_start_drag(self):
+        """Drag the window by polling the cursor position, instead of
+        relying on the OS's native SC_MOVE.
+
+        SC_MOVE (via ReleaseCapture + WM_SYSCOMMAND) is the standard trick
+        for dragging a borderless window, but it silently does nothing here:
+        _strip_caption() removes WS_CAPTION at startup, and Windows' built-in
+        move loop requires it. Neither the earlier SendMessage nor
+        PostMessage version ever actually moved the window because of this
+        — SendMessage additionally blocked the JS<->Python bridge call for
+        the whole drag, which crashed WebView2.
+
+        So this manually tracks the drag instead: record the cursor and
+        window position once, then poll GetCursorPos() and reposition the
+        window with SetWindowPos() until the left button is released. That
+        polling runs on a background thread so this method (and the bridge
+        call that invoked it) returns immediately, and it never round-trips
+        through JS on every mousemove — the original win_move did that and
+        crashed the app on a fast drag from flooding the bridge.
+        """
         global _window
-        try:
-            import win32gui
-            hwnd = win32gui.FindWindow(None, _window.title)
-            if hwnd:
-                rect = win32gui.GetWindowRect(hwnd)
-                win32gui.MoveWindow(
-                    hwnd,
-                    rect[0] + int(dx), rect[1] + int(dy),
-                    rect[2] - rect[0], rect[3] - rect[1],
-                    True
-                )
-        except Exception:
-            pass
+
+        def _do_drag():
+            try:
+                import time
+                import win32gui, win32con, win32api
+                hwnd = win32gui.FindWindow(None, _window.title)
+                if not hwnd:
+                    return
+                start_x, start_y = win32api.GetCursorPos()
+                left, top, _, _ = win32gui.GetWindowRect(hwnd)
+                while win32api.GetAsyncKeyState(0x01) & 0x8000:  # VK_LBUTTON held
+                    cx, cy = win32api.GetCursorPos()
+                    win32gui.SetWindowPos(hwnd, None,
+                        left + (cx - start_x), top + (cy - start_y), 0, 0,
+                        win32con.SWP_NOSIZE | win32con.SWP_NOZORDER | win32con.SWP_NOACTIVATE)
+                    time.sleep(0.01)
+            except Exception:
+                pass
+
+        import threading
+        threading.Thread(target=_do_drag, daemon=True).start()
         return json.dumps({"status": "ok"})
 
 
